@@ -1,0 +1,62 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Request } from 'express';
+import { ROLES_KEY } from '../../../shared/decorators/roles.decorator';
+import { UserRole, ScopeContext } from '../../../shared/types/scope-context.types';
+import { ErrorCode } from '../../../shared/types/error-codes';
+
+/**
+ * RolesGuard enforces the @Roles() decorator.
+ *
+ * It reads the caller's ScopeContext (populated by ScopeGuard) and checks
+ * that the caller holds at least one of the required roles.
+ *
+ * Super admins always pass the roles check.
+ * Routes without @Roles() metadata are not restricted by this guard.
+ */
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
+      ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    // No @Roles() decorator — route is accessible to any authenticated caller
+    if (!requiredRoles || requiredRoles.length === 0) return true;
+
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { scopeContext?: ScopeContext }>();
+
+    const ctx = request.scopeContext;
+
+    // ScopeGuard should have populated scopeContext already
+    if (!ctx) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'No authentication context found',
+      });
+    }
+
+    // super_admin bypasses all role restrictions
+    if (ctx.roles.includes('super_admin')) return true;
+
+    const hasRole = requiredRoles.some((role) => ctx.roles.includes(role));
+    if (!hasRole) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: `Requires one of roles: ${requiredRoles.join(', ')}`,
+      });
+    }
+
+    return true;
+  }
+}

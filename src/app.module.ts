@@ -1,0 +1,84 @@
+import { Module } from "@nestjs/common";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { MongooseModule } from "@nestjs/mongoose";
+import { EventEmitterModule } from "@nestjs/event-emitter";
+import { configuration, validationSchema } from "./core/config";
+import { CoreModule } from "./core/core.module";
+import { OrganisationModule } from "./modules/organisation/organisation.module";
+import { AuthModule } from "./modules/auth/auth.module";
+import { CatalogueModule } from "./modules/catalogue/catalogue.module";
+import { PricingModule } from "./modules/pricing/pricing.module";
+import { InventoryModule } from "./modules/inventory/inventory.module";
+import { OrdersModule } from "./modules/orders/orders.module";
+import { PaymentsModule } from "./modules/payments/payments.module";
+import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { CustomRequestsModule } from "./modules/custom-requests/custom-requests.module";
+import { DeliveryModule } from "./modules/delivery/delivery.module";
+import { ProductionModule } from "./modules/production/production.module";
+import { PosModule } from "./modules/pos/pos.module";
+import { ReturnsModule } from "./modules/returns/returns.module";
+import { SupportModule } from "./modules/support/support.module";
+import { TransfersModule } from "./modules/transfers/transfers.module";
+import { StockCountsModule } from "./modules/stock-counts/stock-counts.module";
+import { SuppliersModule } from "./modules/suppliers/suppliers.module";
+import { PurchaseOrdersModule } from "./modules/purchase-orders/purchase-orders.module";
+import { SalesEventsModule } from "./modules/sales-events/sales-events.module";
+import { StoreCreditModule } from "./modules/store-credit/store-credit.module";
+import { GroupOrdersModule } from "./modules/group-orders/group-orders.module";
+import { ReconciliationModule } from "./modules/reconciliation/reconciliation.module";
+import { AlterationsModule } from "./modules/alterations/alterations.module";
+import { AccountingModule } from "./modules/accounting/accounting.module";
+import { LoyaltyModule } from "./modules/loyalty/loyalty.module";
+import { NewslettersModule } from "./modules/newsletters/newsletters.module";
+import { ReportsModule } from "./modules/reports/reports.module";
+
+@Module({
+  imports: [
+    EventEmitterModule.forRoot(),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema,
+      load: [configuration],
+      validationOptions: {
+        allowUnknown: true,
+        abortEarly: false,
+      },
+    }),
+    MongooseModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>("databaseUrl"),
+      }),
+    }),
+    CoreModule,
+    OrganisationModule,
+    AuthModule,
+    CatalogueModule,
+    PricingModule,
+    InventoryModule,
+    OrdersModule,
+    PaymentsModule,
+    NotificationsModule,
+    CustomRequestsModule,
+    DeliveryModule,
+    ProductionModule,
+    PosModule,
+    ReturnsModule,
+    SupportModule,
+    TransfersModule,
+    StockCountsModule,
+    SuppliersModule,
+    PurchaseOrdersModule,
+    SalesEventsModule,
+    StoreCreditModule,
+    GroupOrdersModule,
+    ReconciliationModule,
+    AlterationsModule,
+    AccountingModule,
+    LoyaltyModule,
+    NewslettersModule,
+    ReportsModule,
+  ],
+})
+export class AppModule {}
