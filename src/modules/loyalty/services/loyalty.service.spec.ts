@@ -12,7 +12,11 @@ import { EarnRule } from "../schemas/earn-rule.schema";
 import { ErrorCode } from "../../../shared/types/error-codes";
 
 function makeService(): LoyaltyService {
-  return new LoyaltyService(undefined as any, undefined as any);
+  return new LoyaltyService(
+    undefined as any,
+    undefined as any,
+    { enqueueEmail: async () => ({ queued: true, jobId: "x" }) } as any,
+  );
 }
 
 function ruleOf(
@@ -92,7 +96,11 @@ describe("LoyaltyService properties", () => {
   it("Property 7b: debitPoints throws INSUFFICIENT_LOYALTY_POINTS when guard fails", async () => {
     const findMock = jest.fn().mockResolvedValue(null);
     const accountModel: any = { findOneAndUpdate: findMock };
-    const svc = new LoyaltyService(accountModel, undefined as any);
+    const svc = new LoyaltyService(
+      accountModel,
+      undefined as any,
+      { enqueueEmail: async () => ({ queued: true, jobId: "x" }) } as any,
+    );
     await expect(svc.debitPoints("u1", 100)).rejects.toMatchObject({
       getStatus: expect.any(Function),
     });

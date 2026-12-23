@@ -3,41 +3,87 @@ import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
 import { Segment, SegmentDocument } from "../schemas/segment.schema";
 import { User, UserDocument } from "../../auth/schemas/user.schema";
+import {
+  Suppression,
+  SuppressionDocument,
+} from "../../notifications/schemas/suppression.schema";
+import {
+  ConsentRecord,
+  ConsentRecordDocument,
+} from "../../notifications/schemas/consent-record.schema";
 
 export const PREVIEW_SAMPLE_CAP = 10;
 
 /**
- * SegmentResolverService – resolves a Segment to recipient emails using
- * AND conjunction of filter rules, suppression and consent filtering.
+ * SegmentResolverService – resolves a Segment to recipient emails.
  *
- * Pure filter helpers are exported for property testing.
+ * Algorithm 5 (design.md):
+ *   1. Build AND-conjunction MongoDB query from filter rules.
+ *   2. Query active Users matching the query.
+ *   3. Remove addresses in the Suppression collection.
+ *   4. Remove addresses whose latest ConsentRecord has marketingConsent=false
+ *      or revokedAt != null.
+ *   5. De-duplicate and return.
+ *
  * Requirements: 43.2, 43.3, 43.4
  */
 @Injectable()
 export class SegmentResolverService {
-  /** In-memory suppression set pending a Suppression MongoDB model. */
-  private readonly suppressed = new Set<string>();
-  /** In-memory consent map pending a ConsentRecord MongoDB model. */
-  private readonly consent: Map<string, boolean> = new Map();
-
   constructor(
     @InjectModel(Segment.name)
     private readonly segmentModel: Model<SegmentDocument>,
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    @InjectModel(Suppression.name)
+    private readonly suppressionModel: Model<SuppressionDocument>,
+    @InjectModel(ConsentRecord.name)
+    private readonly consentRecordModel: Model<ConsentRecordDocument>,
   ) {}
 
   async resolve(segmentId: string): Promise<string[]> {
     const segment = await this.segmentModel.findById(segmentId).exec();
     if (!segment) throw new NotFoundException("Segment not found");
+
     const query = buildMongoQuery(segment.filters ?? []);
     const users = await this.userModel
       .find({ ...query, status: "active" })
       .select("email")
       .exec();
-    let emails = users.map((u) => u.email);
-    emails = applySuppressionAndConsent(emails, this.suppressed, this.consent);
-    return emails;
+    const candidates = users.map((u) => u.email.toLowerCase());
+
+    // Fetch suppressed addresses in one query
+    const suppressedDocs = await this.suppressionModel
+      .find({ email: { $in: candidates } })
+      .select("email")
+      .lean()
+      .exec();
+    const suppressed = new Set(
+      suppressedDocs.map((d) => d.email.toLowerCase()),
+    );
+
+    // Fetch revoked or non-consenting records
+    const revokedDocs = await this.consentRecordModel
+      .find({
+        guestEmail: { $in: candidates },
+        $or: [{ marketingConsent: false }, { revokedAt: { $ne: null } }],
+      })
+      .select("guestEmail")
+      .lean()
+      .exec();
+    const noConsent = new Set(
+      revokedDocs.map((d) => (d.guestEmail ?? "").toLowerCase()),
+    );
+
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const email of candidates) {
+      if (suppressed.has(email)) continue;
+      if (noConsent.has(email)) continue;
+      if (seen.has(email)) continue;
+      seen.add(email);
+      out.push(email);
+    }
+    return out;
   }
 
   async preview(
@@ -49,19 +95,12 @@ export class SegmentResolverService {
       sample: emails.slice(0, PREVIEW_SAMPLE_CAP),
     };
   }
-
-  suppress(email: string): void {
-    this.suppressed.add(email);
-  }
-
-  setConsent(email: string, allowed: boolean): void {
-    this.consent.set(email, allowed);
-  }
 }
 
 /**
  * Pure: converts filter rules into a single MongoDB query (AND conjunction).
  * Supports operators: eq, ne, in, gt, lt, exists.
+ * Exported for property tests.
  */
 export function buildMongoQuery(
   filters: Segment["filters"],
@@ -95,9 +134,7 @@ export function buildMongoQuery(
 }
 
 /**
- * Pure: keeps only emails that are not suppressed and either have an
- * explicit consent=true record or no consent record at all (default allow
- * for registered users; guests require explicit consent elsewhere).
+ * Pure helper kept for property tests (in-memory suppression/consent maps).
  */
 export function applySuppressionAndConsent(
   emails: string[],

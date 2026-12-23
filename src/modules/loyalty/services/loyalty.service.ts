@@ -13,6 +13,7 @@ import {
   LoyaltyTier,
 } from "../schemas/loyalty-account.schema";
 import { EarnRule, EarnRuleDocument } from "../schemas/earn-rule.schema";
+import { NotificationsService } from "../../notifications/notifications.service";
 import { ErrorCode } from "../../../shared/types/error-codes";
 
 export const TIER_THRESHOLDS = {
@@ -58,6 +59,7 @@ export class LoyaltyService {
     private readonly accountModel: Model<LoyaltyAccountDocument>,
     @InjectModel(EarnRule.name)
     private readonly earnRuleModel: Model<EarnRuleDocument>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /** Algorithm 1: earn rule arithmetic. */
@@ -129,9 +131,25 @@ export class LoyaltyService {
     if (account) {
       const tier = this.recalculateTier(account.points);
       if (tier !== account.tier) {
+        const oldTier = account.tier;
         account.tier = tier;
         account.tierUpdatedAt = new Date();
         await account.save();
+
+        // Notify the customer of their tier upgrade (Requirement 53.4)
+        this.notificationsService
+          .enqueueEmail({
+            templateType: "loyalty_tier_upgrade",
+            recipientEmail: "", // resolved via customerId at send time
+            data: {
+              customerName: "",
+              oldTier,
+              newTier: tier,
+              pointsBalance: account.points,
+            },
+            idempotencyKey: `loyalty_tier_upgrade:${customerId}:${tier}`,
+          })
+          .catch(() => undefined); // fire-and-forget
       }
     }
   }

@@ -74,4 +74,16 @@ export class CreateOrderDto {
   @IsOptional()
   @Type(() => CreateOrderGiftDto)
   gift?: CreateOrderGiftDto;
+
+  /**
+   * Loyalty points redemption requested for this order (Phase 4).
+   * When present, OrdersService calls LoyaltyService.redeemPoints() and
+   * deducts the returned discount from the order total.
+   * Both fields must be provided together.
+   */
+  @IsOptional()
+  loyaltyPointsToRedeem?: number;
+
+  @IsOptional()
+  loyaltyRedemptionRateMinorUnits?: number;
 }

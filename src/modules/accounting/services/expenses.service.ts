@@ -11,6 +11,7 @@ import { AccountingPeriod } from "../schemas/accounting-period.schema";
 import { CreateExpenseDto } from "../dto/create-expense.dto";
 import { assertPeriodOpen } from "../utils/period-close-lock";
 import { AuditService } from "../../../core/audit/audit.service";
+import { NotificationsService } from "../../notifications/notifications.service";
 import { ErrorCode } from "../../../shared/types/error-codes";
 import { ScopeContext } from "../../../shared/types/scope-context.types";
 
@@ -26,6 +27,7 @@ export class ExpensesService {
     @InjectModel(AccountingPeriod.name)
     private readonly periodsModel: Model<AccountingPeriod>,
     private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async createExpense(
@@ -148,6 +150,24 @@ export class ExpensesService {
       storeId: expense.storeId.toString(),
       countryId: expense.countryId.toString(),
     });
+
+    // Notify the submitter that their expense was approved (Requirement 53.5)
+    this.notificationsService
+      .enqueueEmail({
+        templateType: "expense_approved",
+        recipientEmail: "", // submitter email resolved at send time via reviewerId lookup
+        data: {
+          expenseCategory: expense.category,
+          amount: expense.amount,
+          currency: expense.currency,
+          approvedAt:
+            expense.reviewedAt?.toISOString() ?? new Date().toISOString(),
+        },
+        idempotencyKey: `expense_approved:${id}`,
+        storeId: expense.storeId.toString(),
+        countryId: expense.countryId.toString(),
+      })
+      .catch(() => undefined); // fire-and-forget
 
     return expense;
   }

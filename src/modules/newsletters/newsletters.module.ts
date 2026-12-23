@@ -8,6 +8,18 @@ import {
 } from "./schemas/newsletter-campaign.schema";
 import { Segment, SegmentSchema } from "./schemas/segment.schema";
 import { User, UserSchema } from "../auth/schemas/user.schema";
+import {
+  MessageLog,
+  MessageLogSchema,
+} from "../notifications/schemas/message-log.schema";
+import {
+  Suppression,
+  SuppressionSchema,
+} from "../notifications/schemas/suppression.schema";
+import {
+  ConsentRecord,
+  ConsentRecordSchema,
+} from "../notifications/schemas/consent-record.schema";
 import { SegmentResolverService } from "./services/segment-resolver.service";
 import { NewsletterCampaignsService } from "./services/newsletter-campaigns.service";
 import { UnsubscribeService } from "./unsubscribe/unsubscribe.service";
@@ -35,6 +47,9 @@ export const UNSUBSCRIBE_SECRET_PROVIDER = {
       { name: NewsletterCampaign.name, schema: NewsletterCampaignSchema },
       { name: Segment.name, schema: SegmentSchema },
       { name: User.name, schema: UserSchema },
+      { name: MessageLog.name, schema: MessageLogSchema },
+      { name: Suppression.name, schema: SuppressionSchema },
+      { name: ConsentRecord.name, schema: ConsentRecordSchema },
     ]),
   ],
   providers: [

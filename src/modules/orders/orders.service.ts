@@ -41,6 +41,7 @@ import { CreateOrderDto } from "./dto/create-order.dto";
 import { ErrorCode } from "../../shared/types/error-codes";
 import { AccountingPeriod } from "../accounting/schemas/accounting-period.schema";
 import { assertPeriodOpen } from "../accounting/utils/period-close-lock";
+import { LoyaltyService } from "../loyalty/services/loyalty.service";
 
 const GUEST_TOKEN_BCRYPT_ROUNDS = 10;
 const GUEST_JWT_EXPIRY = "7d";

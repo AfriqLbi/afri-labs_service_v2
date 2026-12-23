@@ -12,6 +12,7 @@ import { QueuesModule } from "./queues/queues.module";
 import { IdempotencyModule } from "./idempotency/idempotency.module";
 import { AuditModule } from "./audit/audit.module";
 import { ScopeModule } from "./scope/scope.module";
+import { HealthController } from "./health/health.controller";
 
 @Global()
 @Module({
@@ -24,6 +25,7 @@ import { ScopeModule } from "./scope/scope.module";
     AuditModule,
     ScopeModule,
   ],
+  controllers: [HealthController],
 })
 export class CoreModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

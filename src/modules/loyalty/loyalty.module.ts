@@ -15,10 +15,12 @@ import { LoyaltyService } from "./services/loyalty.service";
 import { ReferralService } from "./services/referral.service";
 import { EarnRulesService } from "./services/earn-rules.service";
 import { LoyaltyController } from "./controllers/loyalty.controller";
+import { NotificationsModule } from "../notifications/notifications.module";
 
 @Module({
   imports: [
     EventEmitterModule,
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: LoyaltyAccount.name, schema: LoyaltyAccountSchema },
       { name: EarnRule.name, schema: EarnRuleSchema },

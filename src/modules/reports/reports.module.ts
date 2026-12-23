@@ -7,22 +7,18 @@ import {
   StockLevel,
   StockLevelSchema,
 } from "../inventory/schemas/stock-level.schema";
-import {
-  Transfer,
-  TransferSchema,
-} from "../transfers/schemas/transfer.schema";
-import {
-  Variant,
-  VariantSchema,
-} from "../catalogue/schemas/variant.schema";
+import { Transfer, TransferSchema } from "../transfers/schemas/transfer.schema";
+import { Variant, VariantSchema } from "../catalogue/schemas/variant.schema";
 import { ReportBuilders } from "./services/report-builders/report-builders";
 import { ReportsService } from "./services/reports.service";
 import { ReportRunProcessor } from "./processors/report-run.processor";
 import { ReportsController } from "./controllers/reports.controller";
 import { QUEUE_NAMES } from "../../core/queues/queue-names";
+import { NotificationsModule } from "../notifications/notifications.module";
 
 @Module({
   imports: [
+    NotificationsModule,
     BullModule.registerQueue({
       name: QUEUE_NAMES.REPORTS,
       defaultJobOptions: { removeOnFail: false },
