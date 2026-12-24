@@ -3,8 +3,17 @@ import { Document, Types } from "mongoose";
 
 export type SettlementDocument = Settlement & Document;
 
-export const SETTLEMENT_STATUS_VALUES = ["pending", "matched", "discrepancy", "resolved"] as const;
-export const SETTLEMENT_GATEWAY_VALUES = ["paystack", "flutterwave", "stripe"] as const;
+export const SETTLEMENT_STATUS_VALUES = [
+  "pending",
+  "matched",
+  "discrepancy",
+  "resolved",
+] as const;
+export const SETTLEMENT_GATEWAY_VALUES = [
+  "paystack",
+  "flutterwave",
+  "stripe",
+] as const;
 
 @Schema({ timestamps: true, collection: "settlements" })
 export class Settlement {
@@ -54,7 +63,11 @@ export class Settlement {
 }
 
 export const SettlementSchema = SchemaFactory.createForClass(Settlement);
-SettlementSchema.index({ companyId: 1 });
-SettlementSchema.index({ countryId: 1 });
-SettlementSchema.index({ gateway: 1, settlementPeriod: 1, countryId: 1 }, { unique: true });
+// companyId / countryId single-field indexes come from `index: true` on their
+// @Prop declarations — declaring them again here made Mongoose warn about
+// duplicate schema indexes on every boot.
+SettlementSchema.index(
+  { gateway: 1, settlementPeriod: 1, countryId: 1 },
+  { unique: true },
+);
 // No DELETE endpoint (Requirement 9.5)

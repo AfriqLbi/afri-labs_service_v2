@@ -4,11 +4,19 @@ import { Document, Types } from "mongoose";
 export type SalesEventDocument = SalesEvent & Document;
 
 export const SALES_EVENT_STATUS_VALUES = [
-  "draft", "scheduled", "live", "ended", "cancelled",
+  "draft",
+  "scheduled",
+  "live",
+  "ended",
+  "cancelled",
 ] as const;
 
 export const DISCOUNT_RULE_TYPE_VALUES = [
-  "percent", "fixed", "special_price", "coupon", "free_delivery",
+  "percent",
+  "fixed",
+  "special_price",
+  "coupon",
+  "free_delivery",
 ] as const;
 
 export const APPLIES_TO_VALUES = ["all", "category", "variants"] as const;
@@ -93,8 +101,9 @@ export class SalesEvent {
 }
 
 export const SalesEventSchema = SchemaFactory.createForClass(SalesEvent);
-SalesEventSchema.index({ companyId: 1 });
-SalesEventSchema.index({ countryId: 1 });
+// companyId / countryId single-field indexes come from `index: true` on their
+// @Prop declarations — declaring them again here made Mongoose warn about
+// duplicate schema indexes on every boot.
 SalesEventSchema.index({ status: 1, startAt: 1 });
 SalesEventSchema.index({ status: 1, endAt: 1 });
 // No DELETE endpoint (Requirement 5.7)
