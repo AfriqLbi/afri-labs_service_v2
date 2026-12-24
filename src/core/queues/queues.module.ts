@@ -2,6 +2,7 @@ import { Global, Module } from "@nestjs/common";
 import { BullModule } from "@nestjs/bullmq";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { QUEUE_NAMES } from "./queue-names";
+import { redisQueueConnectionOptions } from "../redis/redis-connection";
 
 const DEFAULT_JOB_OPTIONS = {
   removeOnComplete: true,
@@ -20,9 +21,12 @@ const DEFAULT_JOB_OPTIONS = {
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        connection: {
-          url: configService.get<string>("redisUrl") as string,
-        },
+        // Shared options add TCP keepalive + capped retry backoff so Render's
+        // periodic idle-connection drops reconnect quietly instead of logging
+        // EPIPE on the next queued command write.
+        connection: redisQueueConnectionOptions(
+          configService.get<string>("redisUrl") as string,
+        ),
         defaultJobOptions: DEFAULT_JOB_OPTIONS,
       }),
     }),

@@ -6,6 +6,7 @@ import { Redis } from "ioredis";
 import { ScopeContextProvider } from "./scope.context";
 import { ScopeGuard } from "./scope.guard";
 import { FeatureFlagGuard, REDIS_CLIENT } from "./feature-flag.guard";
+import { redisClientOptions } from "../redis/redis-connection";
 import {
   Country,
   CountrySchema,
@@ -32,10 +33,9 @@ import {
       provide: REDIS_CLIENT,
       inject: [ConfigService],
       useFactory: (config: ConfigService): Redis => {
-        return new Redis(config.get<string>("redisUrl") as string, {
-          lazyConnect: true,
-          maxRetriesPerRequest: 1,
-        });
+        return new Redis(
+          redisClientOptions(config.get<string>("redisUrl") as string),
+        );
       },
     },
     FeatureFlagGuard,
