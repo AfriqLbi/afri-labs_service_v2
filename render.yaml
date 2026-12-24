@@ -19,8 +19,8 @@ services:
   - type: redis
     name: labi-redis
     region: oregon
-    plan: free          # 25 MB — enough for queue state; upgrade if job depth grows
-    ipAllowList: []     # internal-only: reachable via the internal connection string
+    plan: free # 25 MB — enough for queue state; upgrade if job depth grows
+    ipAllowList: [] # internal-only: reachable via the internal connection string
 
   # ── API web service ───────────────────────────────────────────────────────
   - type: web
@@ -29,15 +29,18 @@ services:
     region: oregon
     plan: standard
     buildCommand: npm ci && npm run build
-    startCommand: npm run start:prod        # node dist/src/main
-    healthCheckPath: /health                 # unprefixed liveness probe
+    startCommand: npm run start:prod # node dist/src/main
+    healthCheckPath: /health # unprefixed liveness probe
+    numInstances: 1
     envVars:
+      - key: NODE_VERSION
+        value: "20.19.0"
       - key: NODE_ENV
         value: production
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        sync: false                          # MongoDB Atlas replica-set URI
+        sync: false # MongoDB Atlas replica-set URI
       - key: REDIS_URL
         fromService:
           type: redis
@@ -76,7 +79,7 @@ services:
       - key: FRONTEND_URL
         sync: false
       - key: CORS_ORIGIN
-        sync: false                          # comma-separated storefront origins
+        sync: false # comma-separated storefront origins
       - key: LOG_LEVEL
         value: info
 
@@ -87,8 +90,10 @@ services:
     region: oregon
     plan: standard
     buildCommand: npm ci && npm run build
-    startCommand: npm run start:worker        # node dist/src/worker
+    startCommand: npm run start:worker # node dist/src/worker
     envVars:
+      - key: NODE_VERSION
+        value: "20.19.0"
       - key: NODE_ENV
         value: production
       - key: APP_ENV
