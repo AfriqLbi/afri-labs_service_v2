@@ -1,7 +1,7 @@
-import * as crypto from 'crypto';
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import * as crypto from "crypto";
+import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import axios from "axios";
 import {
   InitiateParams,
   InitiateResult,
@@ -11,7 +11,7 @@ import {
   VerifyResult,
   WebhookEvent,
   WebhookVerificationError,
-} from '../payment-provider.interface';
+} from "../payment-provider.interface";
 
 /**
  * Minimal HTTP client type — matches axios and allows injection of test stubs.
@@ -24,10 +24,13 @@ export type HttpClient = (
 ) => Promise<{ data: unknown }>;
 
 /** Default production HTTP client backed by axios. */
-const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => {
+const defaultHttpClient: HttpClient = async (
+  url,
+  { method, headers, body },
+) => {
   const response = await axios.request<unknown>({
     url,
-    method: method as 'GET' | 'POST',
+    method: method as "GET" | "POST",
     headers,
     // Stripe expects a pre-encoded string body for form-encoded requests.
     data: body ?? undefined,
@@ -55,19 +58,15 @@ const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => 
  */
 @Injectable()
 export class StripeProvider implements PaymentProvider {
-  readonly name: PaymentProviderName = 'stripe';
+  readonly name: PaymentProviderName = "stripe";
 
   private readonly secretKey: string;
   private readonly webhookSecret: string;
-  private readonly http: HttpClient;
+  http: HttpClient = defaultHttpClient;
 
-  constructor(
-    private readonly config: ConfigService,
-    http?: HttpClient,
-  ) {
-    this.secretKey = this.config.get<string>('stripe.secretKey') ?? '';
-    this.webhookSecret = this.config.get<string>('stripe.webhookSecret') ?? '';
-    this.http = http ?? defaultHttpClient;
+  constructor(private readonly config: ConfigService) {
+    this.secretKey = this.config.get<string>("stripe.secretKey") ?? "";
+    this.webhookSecret = this.config.get<string>("stripe.webhookSecret") ?? "";
   }
 
   // ─── initiate ─────────────────────────────────────────────────────────────
@@ -76,17 +75,17 @@ export class StripeProvider implements PaymentProvider {
     const formBody = new URLSearchParams({
       amount: String(params.amountMinorUnits),
       currency: params.currency,
-      'metadata[orderId]': params.orderId,
-      'metadata[storeId]': params.metadata['storeId'] ?? '',
+      "metadata[orderId]": params.orderId,
+      "metadata[storeId]": params.metadata["storeId"] ?? "",
     }).toString();
 
     const response = await this.http(
-      'https://api.stripe.com/v1/payment_intents',
+      "https://api.stripe.com/v1/payment_intents",
       {
-        method: 'POST',
+        method: "POST",
         headers: {
-          Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString('base64')}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
         body: formBody,
       },
@@ -106,9 +105,9 @@ export class StripeProvider implements PaymentProvider {
     const response = await this.http(
       `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(reference)}`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
-          Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString('base64')}`,
+          Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString("base64")}`,
         },
       },
     );
@@ -128,7 +127,7 @@ export class StripeProvider implements PaymentProvider {
       currency: pi.currency,
       // Stripe stores `created` as a Unix timestamp (seconds).
       paidAt:
-        pi.status === 'succeeded' && pi.created
+        pi.status === "succeeded" && pi.created
           ? new Date(pi.created * 1000)
           : undefined,
     };
@@ -136,17 +135,20 @@ export class StripeProvider implements PaymentProvider {
 
   // ─── refund ───────────────────────────────────────────────────────────────
 
-  async refund(reference: string, amountMinorUnits: number): Promise<RefundResult> {
+  async refund(
+    reference: string,
+    amountMinorUnits: number,
+  ): Promise<RefundResult> {
     const formBody = new URLSearchParams({
       payment_intent: reference,
       amount: String(amountMinorUnits),
     }).toString();
 
-    const response = await this.http('https://api.stripe.com/v1/refunds', {
-      method: 'POST',
+    const response = await this.http("https://api.stripe.com/v1/refunds", {
+      method: "POST",
       headers: {
-        Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString('base64')}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
       },
       body: formBody,
     });
@@ -155,26 +157,29 @@ export class StripeProvider implements PaymentProvider {
 
     return {
       refundReference: refund.id,
-      status: refund.status === 'succeeded' ? 'succeeded' : 'pending',
+      status: refund.status === "succeeded" ? "succeeded" : "pending",
       amountMinorUnits,
     };
   }
 
   // ─── parseWebhook ─────────────────────────────────────────────────────────
 
-  async parseWebhook(payload: Buffer, signature: string): Promise<WebhookEvent> {
+  async parseWebhook(
+    payload: Buffer,
+    signature: string,
+  ): Promise<WebhookEvent> {
     // Parse `t=<timestamp>,v1=<hmac_hex>` header.
     let timestamp: string | undefined;
     let v1Signature: string | undefined;
 
     try {
-      for (const part of signature.split(',')) {
-        const eqIdx = part.indexOf('=');
+      for (const part of signature.split(",")) {
+        const eqIdx = part.indexOf("=");
         if (eqIdx === -1) continue;
         const key = part.slice(0, eqIdx).trim();
         const val = part.slice(eqIdx + 1).trim();
-        if (key === 't') timestamp = val;
-        if (key === 'v1') v1Signature = val;
+        if (key === "t") timestamp = val;
+        if (key === "v1") v1Signature = val;
       }
     } catch {
       throw new WebhookVerificationError();
@@ -185,17 +190,17 @@ export class StripeProvider implements PaymentProvider {
     }
 
     // Stripe signed payload format: `<timestamp>.<raw_body>`
-    const signedPayload = `${timestamp}.${payload.toString('utf8')}`;
+    const signedPayload = `${timestamp}.${payload.toString("utf8")}`;
     const expected = crypto
-      .createHmac('sha256', this.webhookSecret)
+      .createHmac("sha256", this.webhookSecret)
       .update(signedPayload)
-      .digest('hex');
+      .digest("hex");
 
     let signaturesMatch = false;
     try {
       signaturesMatch = crypto.timingSafeEqual(
-        Buffer.from(expected, 'hex'),
-        Buffer.from(v1Signature, 'hex'),
+        Buffer.from(expected, "hex"),
+        Buffer.from(v1Signature, "hex"),
       );
     } catch {
       // Buffers have different lengths — definite mismatch.
@@ -206,7 +211,7 @@ export class StripeProvider implements PaymentProvider {
       throw new WebhookVerificationError();
     }
 
-    const event = JSON.parse(payload.toString('utf8')) as {
+    const event = JSON.parse(payload.toString("utf8")) as {
       type: string;
       data: {
         object: {
@@ -231,29 +236,29 @@ export class StripeProvider implements PaymentProvider {
 
   // ─── helpers ──────────────────────────────────────────────────────────────
 
-  private mapStatus(stripeStatus: string): 'succeeded' | 'failed' | 'pending' {
+  private mapStatus(stripeStatus: string): "succeeded" | "failed" | "pending" {
     switch (stripeStatus) {
-      case 'succeeded':
-        return 'succeeded';
-      case 'canceled':
-      case 'payment_failed':
-        return 'failed';
+      case "succeeded":
+        return "succeeded";
+      case "canceled":
+      case "payment_failed":
+        return "failed";
       default:
-        return 'pending';
+        return "pending";
     }
   }
 
   private mapWebhookStatus(
     stripeStatus: string,
-  ): 'succeeded' | 'failed' | 'disputed' {
+  ): "succeeded" | "failed" | "disputed" {
     switch (stripeStatus) {
-      case 'succeeded':
-        return 'succeeded';
-      case 'canceled':
-      case 'payment_failed':
-        return 'failed';
+      case "succeeded":
+        return "succeeded";
+      case "canceled":
+      case "payment_failed":
+        return "failed";
       default:
-        return 'failed';
+        return "failed";
     }
   }
 }

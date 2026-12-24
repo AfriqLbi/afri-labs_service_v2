@@ -21,7 +21,7 @@ function makeHttp(response: unknown): jest.Mock {
 describe('FlutterwaveProvider.initiate()', () => {
   it('calls the correct Flutterwave URL with Bearer auth', async () => {
     const http = makeHttp({ data: { link: 'https://pay.flutterwave.com/x' } }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     await provider.initiate({
       orderId: 'order-001',
@@ -40,7 +40,7 @@ describe('FlutterwaveProvider.initiate()', () => {
 
   it('converts minor units to major units in the request body', async () => {
     const http = makeHttp({ data: { link: 'https://pay.flutterwave.com/x' } }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     await provider.initiate({
       orderId: 'order-002',
@@ -58,7 +58,7 @@ describe('FlutterwaveProvider.initiate()', () => {
 
   it('returns the reference equal to orderId and paymentUrl from data.link', async () => {
     const http = makeHttp({ data: { link: 'https://pay.flutterwave.com/abc' } }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     const result = await provider.initiate({
       orderId: 'order-003',
@@ -88,7 +88,7 @@ describe('FlutterwaveProvider.verify()', () => {
     const http = makeHttp({
       data: { tx_ref: 'ref-1', status: fwStatus, amount: 1500, currency: 'NGN' },
     }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     const result = await provider.verify('ref-1');
     expect(result.status).toBe(expected);
@@ -98,7 +98,7 @@ describe('FlutterwaveProvider.verify()', () => {
     const http = makeHttp({
       data: { tx_ref: 'ref-2', status: 'successful', amount: 1500.0, currency: 'NGN' },
     }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     const result = await provider.verify('ref-2');
     expect(result.amountMinorUnits).toBe(150000);  // 1500 * 100
@@ -108,7 +108,7 @@ describe('FlutterwaveProvider.verify()', () => {
     const http = makeHttp({
       data: { tx_ref: 'ref-3', status: 'successful', amount: 100, currency: 'NGN' },
     }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     await provider.verify('ref-3');
     const [url] = (http as jest.Mock).mock.calls[0] as [string];
@@ -121,7 +121,7 @@ describe('FlutterwaveProvider.verify()', () => {
 describe('FlutterwaveProvider.refund()', () => {
   it('calls the refund endpoint with correct URL and major-unit amount', async () => {
     const http = makeHttp({ data: { id: 999 } }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     await provider.refund('txn-456', 50000);
 
@@ -134,7 +134,7 @@ describe('FlutterwaveProvider.refund()', () => {
 
   it('returns the refund reference as a string and echoes amountMinorUnits', async () => {
     const http = makeHttp({ data: { id: 42 } }) as unknown as HttpClient;
-    const provider = new FlutterwaveProvider(makeConfig(), http);
+    const provider = (() => { const _p = new FlutterwaveProvider(makeConfig()); _p.http = http; return _p; })();
 
     const result = await provider.refund('txn-789', 10000);
     expect(result.refundReference).toBe('42');
@@ -209,3 +209,4 @@ describe('FlutterwaveProvider.parseWebhook()', () => {
     expect(result.metadata).toEqual({});
   });
 });
+

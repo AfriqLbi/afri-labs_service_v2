@@ -39,7 +39,7 @@ describe('StripeProvider.initiate()', () => {
       return { data: { id: 'pi_abc123', client_secret: 'pi_abc123_secret_xyz' } };
     };
 
-    const provider = new StripeProvider(makeConfig(SECRET), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig(SECRET)); _p.http = http; return _p; })();
     const result = await provider.initiate({
       orderId: 'order-001',
       amountMinorUnits: 150000,
@@ -73,7 +73,7 @@ describe('StripeProvider.initiate()', () => {
       return { data: { id: 'pi_x', client_secret: 'secret_x' } };
     };
 
-    const provider = new StripeProvider(makeConfig(), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig()); _p.http = http; return _p; })();
     await provider.initiate({
       orderId: 'order-002',
       amountMinorUnits: 5000,
@@ -103,7 +103,7 @@ describe('StripeProvider.verify()', () => {
         created,
       },
     });
-    const provider = new StripeProvider(makeConfig(SECRET), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig(SECRET)); _p.http = http; return _p; })();
     return provider.verify('pi_verify1');
   }
 
@@ -149,7 +149,7 @@ describe('StripeProvider.verify()', () => {
       capturedAuth = options.headers['Authorization'] ?? '';
       return { data: { id: 'pi_z', status: 'succeeded', amount: 100, currency: 'usd', created: 1 } };
     };
-    const provider = new StripeProvider(makeConfig(SECRET), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig(SECRET)); _p.http = http; return _p; })();
     await provider.verify('pi_z');
 
     expect(capturedUrl).toBe('https://api.stripe.com/v1/payment_intents/pi_z');
@@ -170,7 +170,7 @@ describe('StripeProvider.refund()', () => {
       return { data: { id: 're_abc', status: 'succeeded' } };
     };
 
-    const provider = new StripeProvider(makeConfig('sk_test_refund'), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig('sk_test_refund')); _p.http = http; return _p; })();
     const result = await provider.refund('pi_ref001', 7500);
 
     expect(capturedUrl).toBe('https://api.stripe.com/v1/refunds');
@@ -189,7 +189,7 @@ describe('StripeProvider.refund()', () => {
       data: { id: 're_pending', status: 'pending' },
     });
 
-    const provider = new StripeProvider(makeConfig(), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig()); _p.http = http; return _p; })();
     const result = await provider.refund('pi_ref002', 3000);
 
     expect(result.status).toBe('pending');
@@ -203,7 +203,7 @@ describe('StripeProvider.refund()', () => {
       return { data: { id: 're_x', status: 'succeeded' } };
     };
 
-    const provider = new StripeProvider(makeConfig(SECRET), http);
+    const provider = (() => { const _p = new StripeProvider(makeConfig(SECRET)); _p.http = http; return _p; })();
     await provider.refund('pi_x', 1000);
 
     expect(capturedAuth).toBe(basicAuth(SECRET));
@@ -353,3 +353,4 @@ describe('StripeProvider.parseWebhook()', () => {
     expect(event.metadata).toEqual({});
   });
 });
+

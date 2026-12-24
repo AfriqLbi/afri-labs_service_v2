@@ -1,7 +1,7 @@
-import * as crypto from 'crypto';
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import * as crypto from "crypto";
+import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import axios from "axios";
 import {
   InitiateParams,
   InitiateResult,
@@ -11,7 +11,7 @@ import {
   VerifyResult,
   WebhookEvent,
   WebhookVerificationError,
-} from '../payment-provider.interface';
+} from "../payment-provider.interface";
 
 /** Minimal HTTP client type — matches axios and allows injection of test stubs. */
 export type HttpClient = (
@@ -20,10 +20,13 @@ export type HttpClient = (
 ) => Promise<{ data: unknown }>;
 
 /** Default production HTTP client backed by axios. */
-const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => {
+const defaultHttpClient: HttpClient = async (
+  url,
+  { method, headers, body },
+) => {
   const response = await axios.request<unknown>({
     url,
-    method: method as 'GET' | 'POST',
+    method: method as "GET" | "POST",
     headers,
     data: body ? JSON.parse(body) : undefined,
   });
@@ -45,31 +48,30 @@ const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => 
  */
 @Injectable()
 export class PaystackProvider implements PaymentProvider {
-  readonly name: PaymentProviderName = 'paystack';
+  readonly name: PaymentProviderName = "paystack";
 
   private readonly secretKey: string;
   private readonly webhookSecret: string;
-  private readonly http: HttpClient;
+  // defaultHttpClient is assigned here, not via DI, to avoid NestJS trying
+  // to resolve the HttpClient function-type parameter as a provider token.
+  http: HttpClient = defaultHttpClient;
 
-  constructor(
-    private readonly config: ConfigService,
-    http?: HttpClient,
-  ) {
-    this.secretKey = this.config.get<string>('paystack.secretKey') ?? '';
-    this.webhookSecret = this.config.get<string>('paystack.webhookSecret') ?? '';
-    this.http = http ?? defaultHttpClient;
+  constructor(private readonly config: ConfigService) {
+    this.secretKey = this.config.get<string>("paystack.secretKey") ?? "";
+    this.webhookSecret =
+      this.config.get<string>("paystack.webhookSecret") ?? "";
   }
 
   // ─── initiate ─────────────────────────────────────────────────────────────
 
   async initiate(params: InitiateParams): Promise<InitiateResult> {
     const response = await this.http(
-      'https://api.paystack.co/transaction/initialize',
+      "https://api.paystack.co/transaction/initialize",
       {
-        method: 'POST',
+        method: "POST",
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           amount: params.amountMinorUnits,
@@ -98,7 +100,7 @@ export class PaystackProvider implements PaymentProvider {
     const response = await this.http(
       `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
         },
@@ -126,12 +128,15 @@ export class PaystackProvider implements PaymentProvider {
 
   // ─── refund ───────────────────────────────────────────────────────────────
 
-  async refund(reference: string, amountMinorUnits: number): Promise<RefundResult> {
-    const response = await this.http('https://api.paystack.co/refund', {
-      method: 'POST',
+  async refund(
+    reference: string,
+    amountMinorUnits: number,
+  ): Promise<RefundResult> {
+    const response = await this.http("https://api.paystack.co/refund", {
+      method: "POST",
       headers: {
         Authorization: `Bearer ${this.secretKey}`,
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         transaction: reference,
@@ -145,24 +150,27 @@ export class PaystackProvider implements PaymentProvider {
 
     return {
       refundReference: body.data.transaction.reference,
-      status: 'pending',
+      status: "pending",
       amountMinorUnits,
     };
   }
 
   // ─── parseWebhook ─────────────────────────────────────────────────────────
 
-  async parseWebhook(payload: Buffer, signature: string): Promise<WebhookEvent> {
+  async parseWebhook(
+    payload: Buffer,
+    signature: string,
+  ): Promise<WebhookEvent> {
     const expected = crypto
-      .createHmac('sha512', this.webhookSecret)
+      .createHmac("sha512", this.webhookSecret)
       .update(payload)
-      .digest('hex');
+      .digest("hex");
 
     let signaturesMatch = false;
     try {
       signaturesMatch = crypto.timingSafeEqual(
-        Buffer.from(expected, 'hex'),
-        Buffer.from(signature, 'hex'),
+        Buffer.from(expected, "hex"),
+        Buffer.from(signature, "hex"),
       );
     } catch {
       // Buffer lengths differ — definite mismatch
@@ -173,7 +181,7 @@ export class PaystackProvider implements PaymentProvider {
       throw new WebhookVerificationError();
     }
 
-    const data = JSON.parse(payload.toString('utf8')) as {
+    const data = JSON.parse(payload.toString("utf8")) as {
       event: string;
       data: {
         reference: string;
@@ -196,29 +204,31 @@ export class PaystackProvider implements PaymentProvider {
 
   // ─── helpers ──────────────────────────────────────────────────────────────
 
-  private mapStatus(paystackStatus: string): 'succeeded' | 'failed' | 'pending' {
+  private mapStatus(
+    paystackStatus: string,
+  ): "succeeded" | "failed" | "pending" {
     switch (paystackStatus) {
-      case 'success':
-        return 'succeeded';
-      case 'failed':
-      case 'abandoned':
-        return 'failed';
+      case "success":
+        return "succeeded";
+      case "failed":
+      case "abandoned":
+        return "failed";
       default:
-        return 'pending';
+        return "pending";
     }
   }
 
   private mapWebhookStatus(
     paystackStatus: string,
-  ): 'succeeded' | 'failed' | 'disputed' {
+  ): "succeeded" | "failed" | "disputed" {
     switch (paystackStatus) {
-      case 'success':
-        return 'succeeded';
-      case 'failed':
-      case 'abandoned':
-        return 'failed';
+      case "success":
+        return "succeeded";
+      case "failed":
+      case "abandoned":
+        return "failed";
       default:
-        return 'failed';
+        return "failed";
     }
   }
 }

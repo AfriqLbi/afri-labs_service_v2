@@ -1,7 +1,7 @@
-import * as crypto from 'crypto';
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import * as crypto from "crypto";
+import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import axios from "axios";
 import {
   InitiateParams,
   InitiateResult,
@@ -11,7 +11,7 @@ import {
   VerifyResult,
   WebhookEvent,
   WebhookVerificationError,
-} from '../payment-provider.interface';
+} from "../payment-provider.interface";
 
 /** Minimal HTTP client type — mirrors the Paystack provider for test injection. */
 export type HttpClient = (
@@ -20,10 +20,13 @@ export type HttpClient = (
 ) => Promise<{ data: unknown }>;
 
 /** Default production HTTP client backed by axios. */
-const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => {
+const defaultHttpClient: HttpClient = async (
+  url,
+  { method, headers, body },
+) => {
   const response = await axios.request<unknown>({
     url,
-    method: method as 'GET' | 'POST',
+    method: method as "GET" | "POST",
     headers,
     data: body ? JSON.parse(body) : undefined,
   });
@@ -50,19 +53,16 @@ const defaultHttpClient: HttpClient = async (url, { method, headers, body }) => 
  */
 @Injectable()
 export class FlutterwaveProvider implements PaymentProvider {
-  readonly name: PaymentProviderName = 'flutterwave';
+  readonly name: PaymentProviderName = "flutterwave";
 
   private readonly secretKey: string;
   private readonly webhookSecret: string;
-  private readonly http: HttpClient;
+  http: HttpClient = defaultHttpClient;
 
-  constructor(
-    private readonly config: ConfigService,
-    http?: HttpClient,
-  ) {
-    this.secretKey = this.config.get<string>('flutterwave.secretKey') ?? '';
-    this.webhookSecret = this.config.get<string>('flutterwave.webhookSecret') ?? '';
-    this.http = http ?? defaultHttpClient;
+  constructor(private readonly config: ConfigService) {
+    this.secretKey = this.config.get<string>("flutterwave.secretKey") ?? "";
+    this.webhookSecret =
+      this.config.get<string>("flutterwave.webhookSecret") ?? "";
   }
 
   // ─── initiate ─────────────────────────────────────────────────────────────
@@ -70,21 +70,24 @@ export class FlutterwaveProvider implements PaymentProvider {
   async initiate(params: InitiateParams): Promise<InitiateResult> {
     const majorAmount = params.amountMinorUnits / 100;
 
-    const response = await this.http('https://api.flutterwave.com/v3/payments', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.secretKey}`,
-        'Content-Type': 'application/json',
+    const response = await this.http(
+      "https://api.flutterwave.com/v3/payments",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tx_ref: params.orderId,
+          amount: majorAmount,
+          currency: params.currency,
+          redirect_url: params.returnUrl,
+          customer: { email: params.customerEmail },
+          meta: params.metadata,
+        }),
       },
-      body: JSON.stringify({
-        tx_ref: params.orderId,
-        amount: majorAmount,
-        currency: params.currency,
-        redirect_url: params.returnUrl,
-        customer: { email: params.customerEmail },
-        meta: params.metadata,
-      }),
-    });
+    );
 
     const body = response.data as { data: { link: string } };
 
@@ -100,7 +103,7 @@ export class FlutterwaveProvider implements PaymentProvider {
     const response = await this.http(
       `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(reference)}/verify`,
       {
-        method: 'GET',
+        method: "GET",
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
         },
@@ -128,14 +131,17 @@ export class FlutterwaveProvider implements PaymentProvider {
 
   // ─── refund ───────────────────────────────────────────────────────────────
 
-  async refund(reference: string, amountMinorUnits: number): Promise<RefundResult> {
+  async refund(
+    reference: string,
+    amountMinorUnits: number,
+  ): Promise<RefundResult> {
     const response = await this.http(
       `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(reference)}/refunds`,
       {
-        method: 'POST',
+        method: "POST",
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           amount: amountMinorUnits / 100,
@@ -147,18 +153,21 @@ export class FlutterwaveProvider implements PaymentProvider {
 
     return {
       refundReference: String(body.data.id),
-      status: 'pending',
+      status: "pending",
       amountMinorUnits,
     };
   }
 
   // ─── parseWebhook ─────────────────────────────────────────────────────────
 
-  async parseWebhook(payload: Buffer, signature: string): Promise<WebhookEvent> {
+  async parseWebhook(
+    payload: Buffer,
+    signature: string,
+  ): Promise<WebhookEvent> {
     // Flutterwave uses a plain equality check on the verif-hash header.
     // timingSafeEqual prevents timing attacks while comparing UTF-8 buffers.
-    const secretBuf = Buffer.from(this.webhookSecret, 'utf8');
-    const sigBuf = Buffer.from(signature, 'utf8');
+    const secretBuf = Buffer.from(this.webhookSecret, "utf8");
+    const sigBuf = Buffer.from(signature, "utf8");
 
     let signaturesMatch = false;
     try {
@@ -173,7 +182,7 @@ export class FlutterwaveProvider implements PaymentProvider {
       throw new WebhookVerificationError();
     }
 
-    const data = JSON.parse(payload.toString('utf8')) as {
+    const data = JSON.parse(payload.toString("utf8")) as {
       event: string;
       data: {
         tx_ref: string;
@@ -196,25 +205,27 @@ export class FlutterwaveProvider implements PaymentProvider {
 
   // ─── helpers ──────────────────────────────────────────────────────────────
 
-  private mapStatus(fwStatus: string): 'succeeded' | 'failed' | 'pending' {
+  private mapStatus(fwStatus: string): "succeeded" | "failed" | "pending" {
     switch (fwStatus) {
-      case 'successful':
-        return 'succeeded';
-      case 'failed':
-        return 'failed';
+      case "successful":
+        return "succeeded";
+      case "failed":
+        return "failed";
       default:
-        return 'pending';
+        return "pending";
     }
   }
 
-  private mapWebhookStatus(fwStatus: string): 'succeeded' | 'failed' | 'disputed' {
+  private mapWebhookStatus(
+    fwStatus: string,
+  ): "succeeded" | "failed" | "disputed" {
     switch (fwStatus) {
-      case 'successful':
-        return 'succeeded';
-      case 'failed':
-        return 'failed';
+      case "successful":
+        return "succeeded";
+      case "failed":
+        return "failed";
       default:
-        return 'failed';
+        return "failed";
     }
   }
 }
