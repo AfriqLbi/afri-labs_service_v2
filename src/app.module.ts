@@ -1,9 +1,10 @@
-import { Module } from "@nestjs/common";
+import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { configuration, validationSchema } from "./core/config";
 import { CoreModule } from "./core/core.module";
+import { GeoIpMiddleware } from "./core/middleware/geoip.middleware";
 import { OrganisationModule } from "./modules/organisation/organisation.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CatalogueModule } from "./modules/catalogue/catalogue.module";
@@ -31,6 +32,8 @@ import { AccountingModule } from "./modules/accounting/accounting.module";
 import { LoyaltyModule } from "./modules/loyalty/loyalty.module";
 import { NewslettersModule } from "./modules/newsletters/newsletters.module";
 import { ReportsModule } from "./modules/reports/reports.module";
+import { MeasurementProfilesModule } from "./modules/measurement-profiles/measurement-profiles.module";
+import { LookbooksModule } from "./modules/lookbooks/lookbooks.module";
 
 @Module({
   imports: [
@@ -79,6 +82,12 @@ import { ReportsModule } from "./modules/reports/reports.module";
     LoyaltyModule,
     NewslettersModule,
     ReportsModule,
+    MeasurementProfilesModule,
+    LookbooksModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(GeoIpMiddleware).forRoutes("*");
+  }
+}

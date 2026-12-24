@@ -15,9 +15,13 @@ import { ConfigService } from "@nestjs/config";
 import fc from "fast-check";
 import { CatalogueService } from "./catalogue.service";
 import { CatalogueController } from "./catalogue.controller";
+import { SizeChartService } from "./size-chart.service";
 import { MasterProduct } from "./schemas/master-product.schema";
 import { StoreProduct } from "./schemas/store-product.schema";
 import { Variant } from "./schemas/variant.schema";
+import { SizeChart } from "./schemas/size-chart.schema";
+import { StockItemPrice } from "../pricing/schemas/stock-item-price.schema";
+import { StockLevel } from "../inventory/schemas/stock-level.schema";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -88,6 +92,14 @@ describe("Catalogue Property Tests", () => {
           },
         },
         {
+          // Size chart validation is not under test here — stub it to accept.
+          provide: SizeChartService,
+          useValue: {
+            validateAttributes: async () => [],
+            getChart: async () => null,
+          },
+        },
+        {
           provide: getModelToken(MasterProduct.name),
           useValue: masterProductModel,
         },
@@ -96,6 +108,12 @@ describe("Catalogue Property Tests", () => {
           useValue: storeProductModel,
         },
         { provide: getModelToken(Variant.name), useValue: variantModel },
+        { provide: getModelToken(SizeChart.name), useValue: makeModel() },
+        {
+          provide: getModelToken(StockItemPrice.name),
+          useValue: makeModel(),
+        },
+        { provide: getModelToken(StockLevel.name), useValue: makeModel() },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue("test-cloud") },

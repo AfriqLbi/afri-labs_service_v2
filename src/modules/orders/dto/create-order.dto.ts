@@ -86,4 +86,12 @@ export class CreateOrderDto {
 
   @IsOptional()
   loyaltyRedemptionRateMinorUnits?: number;
+
+  /**
+   * Optional coupon code to apply at checkout.
+   * Validated and consumed by CouponsService inside OrdersService.
+   */
+  @IsString()
+  @IsOptional()
+  couponCode?: string;
 }

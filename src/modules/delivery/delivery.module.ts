@@ -17,6 +17,7 @@ import { DeliveryController } from "./delivery.controller";
 import { ShipmentController } from "./shipment.controller";
 import { DeliveryService } from "./delivery.service";
 import { ShipmentService } from "./shipment.service";
+import { AddressValidatorService } from "./address-validator.service";
 import { QUEUE_NAMES } from "../../core/queues/queue-names";
 
 /**
@@ -67,7 +68,7 @@ import { QUEUE_NAMES } from "../../core/queues/queue-names";
     BullModule.registerQueue({ name: QUEUE_NAMES.NOTIFICATIONS }),
   ],
   controllers: [DeliveryController, ShipmentController],
-  providers: [DeliveryService, ShipmentService],
-  exports: [DeliveryService, ShipmentService],
+  providers: [DeliveryService, ShipmentService, AddressValidatorService],
+  exports: [DeliveryService, ShipmentService, AddressValidatorService],
 })
 export class DeliveryModule {}

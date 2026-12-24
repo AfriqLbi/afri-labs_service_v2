@@ -49,3 +49,9 @@ StoreProductSchema.index(
   { storeId: 1, slug: 1 },
   { unique: true, sparse: true },
 );
+
+// Text index for storefront product search (name + description)
+StoreProductSchema.index(
+  { name: "text", description: "text" },
+  { weights: { name: 10, description: 1 } },
+);

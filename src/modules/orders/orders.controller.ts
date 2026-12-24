@@ -9,26 +9,35 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
-} from '@nestjs/common';
-import { Request } from 'express';
+} from "@nestjs/common";
+import { Request } from "express";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiQuery,
+} from "@nestjs/swagger";
 
-import { OrdersService, CreateOrderResult } from './orders.service';
-import { CreateOrderDto } from './dto/create-order.dto';
-import { CurrentUser } from '../../core/scope/current-user.decorator';
-import { Public } from '../../shared/decorators/public.decorator';
-import { ScopeContext } from '../../shared/types/scope-context.types';
-import { ErrorCode } from '../../shared/types/error-codes';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { GuestUser } from '../auth/guards/guest-jwt.guard';
-import { ScopeGuard } from '../../core/scope/scope.guard';
+import { OrdersService, CreateOrderResult } from "./orders.service";
+import { CreateOrderDto } from "./dto/create-order.dto";
+import { CurrentUser } from "../../core/scope/current-user.decorator";
+import { Public } from "../../shared/decorators/public.decorator";
+import { ScopeContext } from "../../shared/types/scope-context.types";
+import { ErrorCode } from "../../shared/types/error-codes";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { GuestUser } from "../auth/guards/guest-jwt.guard";
+import { ScopeGuard } from "../../core/scope/scope.guard";
 import {
   OptionalOrderAuthGuard,
   OrderReadAccessGuard,
   OrderWriteAccessGuard,
-} from './guards/orders-access.guard';
+} from "./guards/orders-access.guard";
 
 type OrderRouteRequest = Request & {
   guestUser?: GuestUser;
@@ -44,10 +53,10 @@ type OrderRouteRequest = Request & {
 function toPlainOrder(order: unknown): Record<string, unknown> {
   const doc = order as { toObject?: () => Record<string, unknown> };
   const obj =
-    typeof doc?.toObject === 'function'
+    typeof doc?.toObject === "function"
       ? doc.toObject()
       : ({ ...(order as Record<string, unknown>) } as Record<string, unknown>);
-  delete obj['guestTokenHash'];
+  delete obj["guestTokenHash"];
   return obj;
 }
 
@@ -75,10 +84,47 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
  *   - guest JWTs grant read-only access to the single associated order and
  *     are rejected with HTTP 403 on any mutating route
  */
-@Controller('orders')
+@ApiTags("Orders")
+@Controller("orders")
 @UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  /**
+   * GET /api/v1/orders — list orders for the authenticated caller.
+   *
+   * Customers see only their own orders.
+   * Staff see orders scoped to their store(s).
+   * super_admin can filter by storeId / countryId / status.
+   */
+  @Get()
+  @ApiBearerAuth("access-token")
+  @ApiOperation({
+    summary: "List orders (customer sees own; staff sees store-scoped)",
+  })
+  @ApiOkResponse({ description: "Paginated order list" })
+  @ApiQuery({ name: "storeId", required: false })
+  @ApiQuery({ name: "countryId", required: false })
+  @ApiQuery({ name: "status", required: false })
+  @ApiQuery({ name: "limit", required: false, type: Number })
+  @ApiQuery({ name: "skip", required: false, type: Number })
+  async listOrders(
+    @CurrentUser() ctx: ScopeContext,
+    @Query("storeId") storeId?: string,
+    @Query("countryId") countryId?: string,
+    @Query("status") status?: string,
+    @Query("limit") limit?: string,
+    @Query("skip") skip?: string,
+  ): Promise<Record<string, unknown>[]> {
+    const orders = await this.ordersService.listOrdersForCaller(ctx, {
+      storeId,
+      countryId,
+      status,
+      limit: limit ? Math.min(parseInt(limit, 10), 100) : 20,
+      skip: skip ? Math.max(parseInt(skip, 10), 0) : 0,
+    });
+    return orders.map((o) => toPlainOrder(o));
+  }
 
   /**
    * POST /api/v1/orders — create an order snapshot (Requirement 24.4).
@@ -92,11 +138,13 @@ export class OrdersController {
   @Public()
   @UseGuards(OptionalOrderAuthGuard)
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Create an order (guest checkout supported)" })
+  @ApiCreatedResponse({ description: "Order created" })
   async createOrder(
     @Body() dto: CreateOrderDto,
     @CurrentUser() ctx: ScopeContext | null,
   ): Promise<Record<string, unknown>> {
-    if (ctx && ctx.roles.includes('customer')) {
+    if (ctx && ctx.roles.includes("customer")) {
       dto.customerId = ctx.userId;
     }
 
@@ -104,29 +152,27 @@ export class OrdersController {
     if (!dto.customerId && !dto.guestEmail) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'guestEmail is required for guest orders',
+        message: "guestEmail is required for guest orders",
         details: [
           {
-            field: 'guestEmail',
-            message: 'required when the order is not linked to a customerId',
+            field: "guestEmail",
+            message: "required when the order is not linked to a customerId",
           },
         ],
       });
     }
 
-    const result: CreateOrderResult = await this.ordersService.createOrder(
-      dto,
-    );
+    const result: CreateOrderResult = await this.ordersService.createOrder(dto);
 
     const body: Record<string, unknown> = {
       ...toPlainOrder(result.order),
     };
     // Raw guest token + signed tracking JWT are exposed exactly once, here.
     if (result.guestToken) {
-      body['guestToken'] = result.guestToken;
+      body["guestToken"] = result.guestToken;
     }
     if (result.guestJwt) {
-      body['guestJwt'] = result.guestJwt;
+      body["guestJwt"] = result.guestJwt;
     }
     return body;
   }
@@ -138,11 +184,13 @@ export class OrdersController {
    * (attaching scopeContext) or a guest JWT (attaching guestUser scoped to
    * a single orderId, GET-only).
    */
-  @Get(':id')
+  @Get(":id")
   @Public()
   @UseGuards(OrderReadAccessGuard)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Get order by ID (guest JWT or access JWT)" })
   async getOrder(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Req() request: OrderRouteRequest,
   ): Promise<Record<string, unknown>> {
     if (request.guestUser) {
@@ -150,7 +198,7 @@ export class OrdersController {
       if (request.guestUser.orderId !== id) {
         throw new ForbiddenException({
           code: ErrorCode.FORBIDDEN,
-          message: 'Guest token is scoped to a different order',
+          message: "Guest token is scoped to a different order",
         });
       }
       const order = await this.ordersService.findOrderForGuest(
@@ -176,11 +224,13 @@ export class OrdersController {
    * OrdersService.cancelOrderForCaller() before the state-machine
    * transition is applied.
    */
-  @Patch(':id/cancel')
+  @Patch(":id/cancel")
   @UseGuards(OrderWriteAccessGuard)
   @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Cancel a pending_payment order" })
   async cancelOrder(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentUser() ctx: ScopeContext,
   ): Promise<Record<string, unknown>> {
     const order = await this.ordersService.cancelOrderForCaller(id, ctx);

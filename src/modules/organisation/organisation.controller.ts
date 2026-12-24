@@ -7,8 +7,17 @@ import {
   Param,
   Body,
   Headers,
+  Req,
   MethodNotAllowedException,
 } from "@nestjs/common";
+import { Request } from "express";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiCreatedResponse,
+} from "@nestjs/swagger";
 import { OrganisationService } from "./organisation.service";
 import { CreateCompanyDto } from "./dto/create-company.dto";
 import { CreateCountryDto } from "./dto/create-country.dto";
@@ -18,6 +27,9 @@ import { Roles } from "../../shared/decorators/roles.decorator";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 import { Public } from "../../shared/decorators/public.decorator";
 
+type GeoRequest = Request & { detectedCountryIso?: string | null };
+
+@ApiTags("Organisation")
 @Controller()
 export class OrganisationController {
   constructor(private readonly service: OrganisationService) {}
@@ -25,19 +37,34 @@ export class OrganisationController {
   // ─── Country Selector ──────────────────────────────────────────────────
   /**
    * GET /api/v1/selector/countries
-   * Public endpoint — no JWT required. Returns active countries and their
-   * active stores for the company resolved from X-Company-Id header.
-   * Requirements: 2.1, 2.2, 2.3, 2.4, 2.5
+   * Public. Returns active countries + stores for the company.
+   * Also returns `suggestedCountryIso` based on client IP geolocation.
    */
   @Public()
   @Get("selector/countries")
-  getSelectorCountries(@Headers("x-company-id") companyId: string) {
-    return this.service.getSelectorData(companyId ?? "");
+  @ApiOperation({
+    summary: "List active countries for the storefront country selector",
+  })
+  @ApiOkResponse({
+    description: "Countries with stores and IP-based country suggestion",
+  })
+  async getSelectorCountries(
+    @Headers("x-company-id") companyId: string,
+    @Req() req: GeoRequest,
+  ) {
+    const countries = await this.service.getSelectorData(companyId ?? "");
+    return {
+      countries,
+      suggestedCountryIso: req.detectedCountryIso ?? null,
+    };
   }
 
   // ─── Company ───────────────────────────────────────────────────────────
   @Post("companies")
   @Roles("super_admin")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Create a company" })
+  @ApiCreatedResponse({ description: "Company created" })
   createCompany(
     @Body() dto: CreateCompanyDto,
     @CurrentUser() ctx: ScopeContext,
@@ -47,12 +74,16 @@ export class OrganisationController {
 
   @Get("companies/:id")
   @Roles("super_admin", "finance")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Get a company by ID" })
   getCompany(@Param("id") id: string) {
     return this.service.getCompany(id);
   }
 
   @Patch("companies/:id")
   @Roles("super_admin")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Update a company" })
   updateCompany(
     @Param("id") id: string,
     @Body() body: Record<string, unknown>,
@@ -66,6 +97,7 @@ export class OrganisationController {
   }
 
   @Delete("companies/:id")
+  @ApiOperation({ summary: "Not allowed — companies cannot be deleted" })
   deleteCompany(): never {
     throw new MethodNotAllowedException("Companies cannot be deleted");
   }
@@ -73,6 +105,9 @@ export class OrganisationController {
   // ─── Country ───────────────────────────────────────────────────────────
   @Post("countries")
   @Roles("super_admin")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Create a country" })
+  @ApiCreatedResponse({ description: "Country created" })
   createCountry(
     @Body() dto: CreateCountryDto,
     @CurrentUser() ctx: ScopeContext,
@@ -81,18 +116,23 @@ export class OrganisationController {
   }
 
   @Get("countries/:id")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Get a country by ID" })
   getCountry(@Param("id") id: string) {
     return this.service.getCountry(id);
   }
 
   @Public()
   @Get("countries/:id/features")
+  @ApiOperation({ summary: "Get feature flags for a country (public)" })
   getCountryFeatures(@Param("id") id: string) {
     return this.service.getCountryFeatureFlags(id);
   }
 
   @Patch("countries/:id")
   @Roles("super_admin", "country_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Update a country" })
   updateCountry(
     @Param("id") id: string,
     @Body() body: Record<string, unknown>,
@@ -106,6 +146,7 @@ export class OrganisationController {
   }
 
   @Delete("countries/:id")
+  @ApiOperation({ summary: "Not allowed — countries cannot be deleted" })
   deleteCountry(): never {
     throw new MethodNotAllowedException("Countries cannot be deleted");
   }
@@ -113,17 +154,24 @@ export class OrganisationController {
   // ─── Store ─────────────────────────────────────────────────────────────
   @Post("stores")
   @Roles("super_admin", "country_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Create a store" })
+  @ApiCreatedResponse({ description: "Store created" })
   createStore(@Body() dto: CreateStoreDto, @CurrentUser() ctx: ScopeContext) {
     return this.service.createStore(dto, ctx);
   }
 
   @Get("stores/:id")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Get a store by ID" })
   getStore(@Param("id") id: string) {
     return this.service.getStore(id);
   }
 
   @Patch("stores/:id")
   @Roles("super_admin", "country_manager", "store_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Update a store" })
   updateStore(
     @Param("id") id: string,
     @Body() body: Record<string, unknown>,
@@ -137,11 +185,14 @@ export class OrganisationController {
   }
 
   @Delete("stores/:id")
+  @ApiOperation({ summary: "Not allowed — stores cannot be deleted" })
   deleteStore(): never {
     throw new MethodNotAllowedException("Stores cannot be deleted");
   }
 
   @Get("countries/:countryId/stores")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "List stores for a country" })
   listStores(
     @Param("countryId") countryId: string,
     @CurrentUser() ctx: ScopeContext,

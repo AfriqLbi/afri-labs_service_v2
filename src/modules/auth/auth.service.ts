@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  BadRequestException,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { JwtService } from "@nestjs/jwt";
@@ -14,10 +15,14 @@ import { v4 as uuidv4 } from "uuid";
 import { User, UserDocument, UserRole } from "./schemas/user.schema";
 import { AuditService } from "../../core/audit/audit.service";
 import { ErrorCode } from "../../shared/types/error-codes";
-import { JwtPayload } from "../../shared/types/scope-context.types";
+import {
+  JwtPayload,
+  ScopeContext,
+} from "../../shared/types/scope-context.types";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { CreateAdminUserDto } from "./dto/create-admin-user.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { TotpService } from "./totp.service";
 
 const BCRYPT_ROUNDS = 12;
@@ -395,6 +400,102 @@ export class AuthService {
       after: { isWholesale },
     });
 
+    return user;
+  }
+
+  // ─── Customer profile ─────────────────────────────────────────────────
+
+  /**
+   * Returns the authenticated user's own profile without sensitive fields.
+   */
+  async getProfile(userId: string): Promise<UserDocument> {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) throw new NotFoundException("User not found");
+    return user;
+  }
+
+  /**
+   * Update the authenticated user's firstName, lastName, or password.
+   * Password change requires currentPassword to be supplied and correct.
+   */
+  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserDocument> {
+    const user = await this.userModel
+      .findById(userId)
+      .select("+passwordHash")
+      .exec();
+    if (!user) throw new NotFoundException("User not found");
+
+    const updates: Record<string, unknown> = {};
+
+    if (dto.firstName !== undefined) updates["firstName"] = dto.firstName;
+    if (dto.lastName !== undefined) updates["lastName"] = dto.lastName;
+
+    if (dto.newPassword !== undefined) {
+      if (!dto.currentPassword) {
+        throw new BadRequestException({
+          code: ErrorCode.VALIDATION_ERROR,
+          message: "currentPassword is required to change your password",
+        });
+      }
+      const valid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+      if (!valid) {
+        throw new UnauthorizedException({
+          code: ErrorCode.UNAUTHORIZED,
+          message: "Current password is incorrect",
+        });
+      }
+      updates["passwordHash"] = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    }
+
+    if (Object.keys(updates).length === 0) return user;
+
+    const updated = await this.userModel
+      .findByIdAndUpdate(userId, { $set: updates }, { new: true })
+      .exec();
+    if (!updated) throw new NotFoundException("User not found");
+    return updated;
+  }
+
+  // ─── Staff user listing ───────────────────────────────────────────────
+
+  /**
+   * List users visible to the caller (scoped to their companyId).
+   */
+  async listUsers(
+    ctx: ScopeContext,
+    opts: { role?: string; status?: string; limit: number; skip: number },
+  ): Promise<UserDocument[]> {
+    const filter: Record<string, unknown> = {};
+
+    if (ctx.companyId && ctx.companyId !== "global") {
+      // company-scoped: only users whose company-role scopeId matches
+      filter["roles.scopeId"] = ctx.companyId;
+    }
+
+    if (opts.role) {
+      filter["roles.role"] = opts.role;
+    }
+
+    if (opts.status) {
+      filter["status"] = opts.status;
+    }
+
+    const limit = Math.min(Math.max(1, opts.limit), 100);
+    const skip = Math.max(0, opts.skip);
+
+    return this.userModel
+      .find(filter)
+      .skip(skip)
+      .limit(limit)
+      .exec();
+  }
+
+  /**
+   * Returns a single user by ID for staff read access.
+   */
+  async getUserById(userId: string): Promise<UserDocument> {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) throw new NotFoundException("User not found");
     return user;
   }
 }

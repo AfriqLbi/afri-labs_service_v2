@@ -25,6 +25,7 @@ import { OrderStateService } from "./order-state-machine";
 import { OrderRoutingService } from "./order-routing.service";
 import { OrdersService } from "./orders.service";
 import { OrdersController } from "./orders.controller";
+import { DeliveryModule } from "../delivery/delivery.module";
 import {
   OptionalOrderAuthGuard,
   OrderReadAccessGuard,
@@ -87,6 +88,8 @@ import { AuthModule } from "../auth/auth.module";
     PricingModule,
     InventoryModule,
     AuthModule,
+    // DeliveryModule is imported for AddressValidatorService (optional inject)
+    DeliveryModule,
   ],
   providers: [
     OrderNumberService,

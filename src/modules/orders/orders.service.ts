@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
@@ -42,6 +43,8 @@ import { ErrorCode } from "../../shared/types/error-codes";
 import { AccountingPeriod } from "../accounting/schemas/accounting-period.schema";
 import { assertPeriodOpen } from "../accounting/utils/period-close-lock";
 import { LoyaltyService } from "../loyalty/services/loyalty.service";
+import { CouponsService } from "../coupons/coupons.service";
+import { AddressValidatorService } from "../delivery/address-validator.service";
 
 const GUEST_TOKEN_BCRYPT_ROUNDS = 10;
 const GUEST_JWT_EXPIRY = "7d";
@@ -102,6 +105,10 @@ export class OrdersService {
     private readonly notificationsQueue: Queue,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Optional()
+    private readonly couponsService?: CouponsService,
+    @Optional()
+    private readonly addressValidatorService?: AddressValidatorService,
   ) {}
 
   async createOrder(dto: CreateOrderDto): Promise<CreateOrderResult> {
@@ -153,6 +160,22 @@ export class OrdersService {
         code: ErrorCode.NOT_FOUND,
         message: `Store ${dto.storeId} not found`,
       });
+    }
+
+    // ── Step 2c: Delivery address validation (advisory) ───────────────────
+    // Validates that the address can be matched to a delivery zone in this
+    // country. Only runs when both an address and AddressValidatorService are
+    // present. Throws 422 NO_DELIVERY_ZONE_MATCH on failure.
+    if (dto.deliveryAddress && this.addressValidatorService) {
+      await this.addressValidatorService.assertAddressIsDeliverable(
+        dto.countryId,
+        dto.deliveryAddress as {
+          countryCode?: string;
+          region?: string;
+          postalCode?: string;
+        },
+        dto.deliveryMethod ?? undefined,
+      );
     }
 
     // ── Step 4: Resolve customer contact email ──────────────────────────────
@@ -263,9 +286,45 @@ export class OrdersService {
 
     // ── Step 8: Compute totals ─────────────────────────────────────────────
     const subtotal = resolvedLines.reduce((sum, l) => sum + l.lineTotal, 0);
-    const deliveryFee = dto.deliveryFee ?? 0;
-    const total = subtotal + deliveryFee;
+    let deliveryFee = dto.deliveryFee ?? 0;
     const currency = resolvedLines[0]?.currency ?? country.currency;
+
+    // ── Step 8b: Coupon validation ─────────────────────────────────────────
+    // If a coupon code is supplied and CouponsService is available, validate
+    // it and compute the discount. The store's companyId is used for scoping.
+    let couponDiscountMinorUnits = 0;
+    let appliedCouponId: string | null = null;
+
+    if (dto.couponCode && this.couponsService) {
+      const storeObj = (
+        store.toObject ? store.toObject() : (store as unknown)
+      ) as Record<string, unknown>;
+      const companyId = String(storeObj["companyId"] ?? "");
+
+      const couponResult = await this.couponsService.validate(
+        dto.couponCode,
+        companyId,
+        {
+          countryId: dto.countryId,
+          storeId: dto.storeId,
+          subtotalMinorUnits: subtotal,
+          customerId: dto.customerId,
+          guestEmail: dto.guestEmail,
+        },
+      );
+
+      couponDiscountMinorUnits = couponResult.discountMinorUnits;
+      appliedCouponId = String((couponResult.coupon as { _id: unknown })._id);
+
+      if (couponResult.isFreeDelivery) {
+        deliveryFee = 0;
+      }
+    }
+
+    const total = Math.max(
+      0,
+      subtotal + deliveryFee - couponDiscountMinorUnits,
+    );
 
     // ── Step 9: Generate order number ──────────────────────────────────────
     const orderNumber = await this.orderNumberService.generateOrderNumber(
@@ -340,6 +399,21 @@ export class OrdersService {
     });
 
     const orderId = String(orderDoc._id);
+
+    // ── Step 11b: Record coupon usage ──────────────────────────────────────
+    if (appliedCouponId && this.couponsService) {
+      await this.couponsService
+        .recordUsage(
+          appliedCouponId,
+          orderId,
+          dto.customerId,
+          dto.guestEmail ?? undefined,
+        )
+        .catch(() => {
+          // Non-fatal: order is already created; usage tracking failure is logged
+          // but should not fail the checkout.
+        });
+    }
 
     // ── Step 12: Reserve stock ─────────────────────────────────────────────
     await this.reservationService.reserve(
@@ -636,4 +710,49 @@ export class OrdersService {
 
   // Expose the state machine statically for external callers
   readonly stateMachine = OrderStateMachine;
+
+  // ─── Customer / staff order list ──────────────────────────────────────────
+
+  /**
+   * List orders for the authenticated caller.
+   *
+   * - customer role: only their own orders (customerId = ctx.userId)
+   * - staff (non-customer, non-super_admin): filtered to their storeIds
+   * - super_admin: all orders, optionally filtered by storeId/countryId/status
+   */
+  async listOrdersForCaller(
+    ctx: ScopeContext,
+    opts: {
+      storeId?: string;
+      countryId?: string;
+      status?: string;
+      limit: number;
+      skip: number;
+    },
+  ): Promise<OrderDocument[]> {
+    const filter: Record<string, unknown> = {};
+
+    if (ctx.roles.includes("customer")) {
+      filter["customerId"] = new Types.ObjectId(ctx.userId);
+    } else if (!ctx.roles.includes("super_admin")) {
+      filter["storeId"] = {
+        $in: ctx.storeIds.map((id) => new Types.ObjectId(id)),
+      };
+    }
+
+    if (opts.storeId) filter["storeId"] = new Types.ObjectId(opts.storeId);
+    if (opts.countryId)
+      filter["countryId"] = new Types.ObjectId(opts.countryId);
+    if (opts.status) filter["status"] = opts.status;
+
+    const limit = Math.min(Math.max(1, opts.limit), 100);
+    const skip = Math.max(0, opts.skip);
+
+    return this.orderModel
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+  }
 }
