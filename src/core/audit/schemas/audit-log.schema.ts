@@ -21,26 +21,31 @@ export type AuditAction =
   | "return_request_submitted"
   | "shipment_created"
   | "shipment_delivered"
-  | "return_resolved";
+  | "return_resolved"
+  // Phase 3
+  | "wholesale_flag_changed";
 
 @Schema({ timestamps: false, collection: "audit_logs" })
 export class AuditLog {
-  @Prop({ required: true, index: true })
+  @Prop({ type: String, required: true, index: true })
   entity!: string;
 
-  @Prop({ required: true, index: true })
+  @Prop({ type: String, required: true, index: true })
   entityId!: string;
 
-  @Prop({ required: true })
+  @Prop({ type: String, required: true })
   action!: string;
 
-  @Prop({ required: true, index: true })
+  @Prop({ type: String, required: true, index: true })
   actorId!: string;
 
-  @Prop({ default: null, index: true })
+  // Explicit type: String on every nullable field — TypeScript emits Object
+  // as the reflected type for `string | null` unions, which causes
+  // @nestjs/mongoose to throw CannotDetermineTypeError at startup.
+  @Prop({ type: String, default: null, index: true })
   storeId!: string | null;
 
-  @Prop({ default: null, index: true })
+  @Prop({ type: String, default: null, index: true })
   countryId!: string | null;
 
   @Prop({ type: Object, default: null })
@@ -49,13 +54,13 @@ export class AuditLog {
   @Prop({ type: Object, default: null })
   after!: Record<string, unknown> | null;
 
-  @Prop({ default: null })
+  @Prop({ type: String, default: null })
   ip!: string | null;
 
-  @Prop({ default: null })
+  @Prop({ type: String, default: null })
   userAgent!: string | null;
 
-  @Prop({ required: true, index: true, default: () => new Date() })
+  @Prop({ type: Date, required: true, index: true, default: () => new Date() })
   timestamp!: Date;
 }
 
