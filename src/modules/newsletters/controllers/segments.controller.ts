@@ -22,7 +22,7 @@ import { ScopeContext } from "../../../shared/types/scope-context.types";
  * DELETE returns HTTP 405 (Requirement 57.3).
  * Requirements: 43.4
  */
-@Controller("api/v1/segments")
+@Controller("segments")
 export class SegmentsController {
   constructor(
     @InjectModel(Segment.name)

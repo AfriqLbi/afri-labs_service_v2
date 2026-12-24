@@ -22,7 +22,7 @@ import { ScopeContext } from "../../../shared/types/scope-context.types";
  * LoyaltyController + referral routes.
  * DELETE returns HTTP 405 (Requirement 57.3).
  */
-@Controller("api/v1/loyalty")
+@Controller("loyalty")
 export class LoyaltyController {
   constructor(
     private readonly loyaltyService: LoyaltyService,

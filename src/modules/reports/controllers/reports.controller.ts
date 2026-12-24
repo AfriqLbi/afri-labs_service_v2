@@ -20,7 +20,7 @@ import { ScopeContext } from "../../../shared/types/scope-context.types";
  * ReportsController – request and poll CSV report runs.
  * Requirements: 48.2, 48.5, 48.6, 57.3
  */
-@Controller("api/v1/reports")
+@Controller("reports")
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 

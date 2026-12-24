@@ -19,7 +19,7 @@ import { ScopeContext } from "../../../shared/types/scope-context.types";
  * DELETE returns HTTP 405 (Requirement 57.3).
  * Requirements: 42.3, 42.6, 42.7
  */
-@Controller("api/v1/campaigns")
+@Controller("campaigns")
 export class NewsletterCampaignsController {
   constructor(private readonly campaignsService: NewsletterCampaignsService) {}
 

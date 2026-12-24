@@ -21,7 +21,7 @@ import { ScopeContext } from "../../../shared/types/scope-context.types";
  * AccountingPeriodsController – accounting period CRUD + CSV export.
  * Requirements: 50.2, 50.5, 50.6
  */
-@Controller("api/v1/accounting/periods")
+@Controller("accounting/periods")
 export class AccountingPeriodsController {
   constructor(private readonly periodsService: AccountingPeriodsService) {}
 
