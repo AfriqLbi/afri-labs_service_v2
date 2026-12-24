@@ -486,6 +486,28 @@ export class OrdersService {
     };
   }
 
+  // ─── Price resolution (shared with CartService.checkout) ─────────────────
+
+  /**
+   * Resolve the current unit price + currency for one order line.
+   * CartService calls this so its checkout payload satisfies
+   * CreateOrderLineDto's required unitPrice/currency fields; the same
+   * PriceResolutionService chain used inside createOrder() answers.
+   */
+  async resolveLinePrice(
+    storeId: string,
+    variantId: string,
+    countryId: string,
+  ): Promise<{ price: number; currency: string }> {
+    const resolved = await this.priceResolutionService.resolveWithCountry(
+      storeId,
+      variantId,
+      countryId,
+      new Date(),
+    );
+    return { price: resolved.price, currency: resolved.currency };
+  }
+
   // ─── Task 21.4 — caller-scoped read / cancel access ───────────────────────
 
   /**

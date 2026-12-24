@@ -240,10 +240,43 @@ export class CartService {
 
   // ─── Checkout ─────────────────────────────────────────────────────────────
 
+  /** Resolve one cart line's unit price/currency so CreateOrderLineDto validates. */
+  private async pricedLines(
+    storeId: string,
+    countryId: string,
+    items: { variantId: unknown; storeProductId: unknown; qty: number }[],
+  ): Promise<
+    {
+      variantId: string;
+      storeProductId: string;
+      qty: number;
+      unitPrice: number;
+      currency: string;
+    }[]
+  > {
+    return Promise.all(
+      items.map(async (item) => {
+        const resolved = await this.ordersService.resolveLinePrice(
+          storeId,
+          String(item.variantId),
+          countryId,
+        );
+        return {
+          variantId: String(item.variantId),
+          storeProductId: String(item.storeProductId),
+          qty: item.qty,
+          unitPrice: resolved.price,
+          currency: resolved.currency,
+        };
+      }),
+    );
+  }
+
   /**
    * Convert a cart into an order.
-   * Builds a CreateOrderDto from the cart items and delegates to
-   * OrdersService.createOrder().  On success the cart is deleted.
+   * Builds a CreateOrderDto from the cart items — each line carries the
+   * resolved unitPrice/currency required by CreateOrderLineDto — and delegates
+   * to OrdersService.createOrder(). On success the cart is deleted.
    */
   async checkout(
     dto: CartCheckoutDto,
@@ -284,11 +317,11 @@ export class CartService {
       countryId: String(cart.countryId),
       customerId: customerId ?? undefined,
       guestEmail: dto.guestEmail,
-      lines: cart.items.map((item) => ({
-        variantId: String(item.variantId),
-        storeProductId: String(item.storeProductId),
-        qty: item.qty,
-      })),
+      lines: await this.pricedLines(
+        String(cart.storeId),
+        String(cart.countryId),
+        cart.items,
+      ),
       deliveryFee: dto.deliveryFee,
       deliveryMethod: dto.deliveryMethod,
       deliveryAddress: dto.deliveryAddress,

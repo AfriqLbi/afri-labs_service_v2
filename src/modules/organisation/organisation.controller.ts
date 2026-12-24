@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Headers,
+  Query,
   Req,
   MethodNotAllowedException,
 } from "@nestjs/common";
@@ -17,6 +18,7 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiQuery,
 } from "@nestjs/swagger";
 import { OrganisationService } from "./organisation.service";
 import { CreateCompanyDto } from "./dto/create-company.dto";
@@ -48,11 +50,19 @@ export class OrganisationController {
   @ApiOkResponse({
     description: "Countries with stores and IP-based country suggestion",
   })
+  @ApiQuery({
+    name: "companyId",
+    required: false,
+    description:
+      "Company ObjectId fallback when the X-Company-Id header is absent",
+  })
   async getSelectorCountries(
-    @Headers("x-company-id") companyId: string,
+    @Headers("x-company-id") companyIdHeader: string,
+    @Query("companyId") companyIdQuery: string | undefined,
     @Req() req: GeoRequest,
   ) {
-    const countries = await this.service.getSelectorData(companyId ?? "");
+    const companyId = companyIdHeader ?? companyIdQuery ?? "";
+    const countries = await this.service.getSelectorData(companyId);
     return {
       countries,
       suggestedCountryIso: req.detectedCountryIso ?? null,
@@ -70,6 +80,21 @@ export class OrganisationController {
     @CurrentUser() ctx: ScopeContext,
   ) {
     return this.service.createCompany(dto, ctx.userId);
+  }
+
+  /**
+   * GET /api/v1/companies
+   * Lists companies for admin screens; non-global callers see only their own.
+   */
+  @Get("companies")
+  @Roles("super_admin", "finance", "country_manager", "store_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({
+    summary: "List companies (scoped to caller unless global role)",
+  })
+  @ApiOkResponse({ description: "Company list" })
+  listCompanies(@CurrentUser() ctx: ScopeContext) {
+    return this.service.listCompanies(ctx);
   }
 
   @Get("companies/:id")

@@ -85,6 +85,30 @@ export class OrganisationService {
     return company;
   }
 
+  /**
+   * List companies for admin/company screens.
+   * super_admin and finance see every company; other callers see only the
+   * company bound to their JWT scope (empty when their scope carries no
+   * resolvable company id, so nothing outside their scope leaks).
+   */
+  async listCompanies(ctx: ScopeContext): Promise<CompanyDocument[]> {
+    const globalRoles =
+      ctx.roles.includes("super_admin") || ctx.roles.includes("finance");
+    if (globalRoles) return this.companyModel.find().exec();
+
+    const companyId = ctx.companyId;
+    if (
+      !companyId ||
+      companyId === "global" ||
+      !Types.ObjectId.isValid(companyId)
+    ) {
+      return [];
+    }
+    return this.companyModel
+      .find({ _id: new Types.ObjectId(companyId) })
+      .exec();
+  }
+
   async updateCompany(
     id: string,
     updates: Partial<{ name: string; logoUrl: string; status: string }>,
