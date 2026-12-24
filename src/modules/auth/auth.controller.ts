@@ -36,7 +36,9 @@ import { Roles } from "../../shared/decorators/roles.decorator";
 import { CurrentUser } from "../../core/scope/current-user.decorator";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 import { User, UserDocument } from "./schemas/user.schema";
+import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { ScopeGuard } from "../../core/scope/scope.guard";
 
 // Suppress duplicate import warning — both HttpCode and HttpStatus are intentionally imported
 void Status;
@@ -63,7 +65,7 @@ void Status;
  */
 @ApiTags("Auth & Users")
 @Controller()
-@UseGuards(RolesGuard)
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
