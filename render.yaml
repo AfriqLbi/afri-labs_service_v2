@@ -1,0 +1,138 @@
+# Render blueprint for the labi-api backend repo (afri-labs_service_v2).
+# Deploy THIS file when the GitHub repo connected to Render is the backend
+# repo itself. The monorepo root carries an identical copy with rootDir set.
+#
+# Boot-blocking env vars (Joi-validated in src/core/config/configuration.ts)
+# must ALL be present before the first deploy or the process exits at startup:
+# DATABASE_URL, REDIS_URL, JWT_SECRET, JWT_REFRESH_SECRET, RESEND_API_KEY,
+# RESEND_WEBHOOK_SECRET, RESEND_TRANSACTIONAL_FROM, RESEND_MARKETING_FROM,
+# CLOUDINARY_*, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET,
+# FLUTTERWAVE_SECRET_KEY, FLUTTERWAVE_WEBHOOK_SECRET, STRIPE_SECRET_KEY,
+# STRIPE_WEBHOOK_SECRET, FRONTEND_URL.
+
+services:
+  # ── MongoDB (external Atlas cluster) ───────────────────────────────────────
+  # DATABASE_URL stays sync:false and is pasted from Atlas (include the
+  # replicaSet parameter — the app relies on transactions for reservations).
+
+  # ── Redis for BullMQ queues ────────────────────────────────────────────────
+  - type: redis
+    name: labi-redis
+    region: oregon
+    plan: free          # 25 MB — enough for queue state; upgrade if job depth grows
+    ipAllowList: []     # internal-only: reachable via the internal connection string
+
+  # ── API web service ───────────────────────────────────────────────────────
+  - type: web
+    name: labi-api
+    runtime: node
+    region: oregon
+    plan: standard
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod        # node dist/src/main
+    healthCheckPath: /health                 # unprefixed liveness probe
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false                          # MongoDB Atlas replica-set URI
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: labi-redis
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_TRANSACTIONAL_FROM
+        sync: false
+      - key: RESEND_MARKETING_FROM
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET
+        sync: false
+      - key: FLUTTERWAVE_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false                          # comma-separated storefront origins
+      - key: LOG_LEVEL
+        value: info
+
+  # ── Background worker (BullMQ processors only, no HTTP) ──────────────────
+  - type: worker
+    name: labi-worker
+    runtime: node
+    region: oregon
+    plan: standard
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:worker        # node dist/src/worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: labi-redis
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_TRANSACTIONAL_FROM
+        sync: false
+      - key: RESEND_MARKETING_FROM
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET
+        sync: false
+      - key: FLUTTERWAVE_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: LOG_LEVEL
+        value: info

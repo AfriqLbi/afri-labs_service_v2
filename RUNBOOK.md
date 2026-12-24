@@ -10,6 +10,21 @@
 
 ---
 
+## Render services & entrypoints
+
+The Render blueprint defines three services (files: `render.yaml` at the monorepo root, and an identical `backend-v2/render.yaml` for deploying the backend repo standalone — keep both in sync):
+
+| Service | Type | Start command | Runs |
+|---------|------|---------------|------|
+| `labi-api` | web | `npm run start:prod` → `node dist/src/main` | HTTP API + Swagger at `/docs`; health probes at `/health` and `/health/ready` (unprefixed — all business routes keep `/api/v1`) |
+| `labi-worker` | worker | `npm run start:worker` → `node dist/src/worker` | BullMQ processors only (payments webhook processing, reservation release/expiry sweep, low-stock alerts, campaign send, production jobs). No HTTP listener. |
+| `labi-redis` | redis | — | Internal BullMQ queue state; `REDIS_URL` is wired into both Node services via the blueprint |
+
+Notes:
+- `nest build` emits `dist/src/main.js` (not `dist/main.js`) — entrypoint paths above reflect that.
+- MongoDB runs on Atlas and is pasted into `DATABASE_URL`; the connection string must include the replica-set parameter because stock reservations use multi-document transactions.
+- CORS origins come from the comma-separated `CORS_ORIGIN` env var; credentials are enabled for the storefront's cross-subdomain cookie auth.
+
 ## Health checks
 
 | Probe | URL | Expected |
@@ -91,16 +106,19 @@ Render uses `/health` as its healthCheckPath. If either probe fails for 2 consec
 ## Secrets checklist (all required in production)
 
 - `DATABASE_URL` – MongoDB Atlas connection string (replica set URI)
-- `REDIS_URL` – Redis connection string
+- `REDIS_URL` – Redis connection string (auto-wired from the `labi-redis` blueprint service)
 - `JWT_SECRET` – at least 32 random bytes
+- `JWT_REFRESH_SECRET` – distinct second secret; Joi validation exits the process without it
 - `RESEND_API_KEY`
+- `RESEND_WEBHOOK_SECRET` – Svix HMAC secret for Resend delivery-event webhooks
 - `RESEND_TRANSACTIONAL_FROM`
 - `RESEND_MARKETING_FROM`
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- `PAYSTACK_SECRET_KEY`
-- `FLUTTERWAVE_SECRET_KEY`
+- `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`
+- `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_SECRET`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_ENABLED`
 - `FRONTEND_URL`
+- `CORS_ORIGIN` – comma-separated storefront origins allowed to call the API with credentials
 
 GitHub Actions secrets (for deployment):
 - `RENDER_DEPLOY_HOOK_API`, `RENDER_DEPLOY_HOOK_WORKER`
