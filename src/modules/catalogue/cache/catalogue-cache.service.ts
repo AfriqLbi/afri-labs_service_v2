@@ -2,7 +2,10 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import Redis from "ioredis";
 import { AppLoggerService } from "../../../core/logging/logger.service";
-import { redisClientOptions } from "../../../core/redis/redis-connection";
+import {
+  redisClientOptions,
+  attachRedisPing,
+} from "../../../core/redis/redis-connection";
 
 export const CATALOGUE_REDIS_CLIENT = "CATALOGUE_REDIS_CLIENT";
 export const CACHE_TTL_SECONDS = 300;
@@ -36,7 +39,8 @@ export class CatalogueCacheService {
     if (!this.client) {
       const url = this.config.get<string>("redisUrl");
       if (!url) return null;
-      this.client = new Redis(redisClientOptions(url));
+      this.client = new Redis(url, redisClientOptions());
+      attachRedisPing(this.client);
     }
     return this.client;
   }
