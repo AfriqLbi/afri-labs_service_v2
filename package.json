@@ -12,6 +12,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node --max-old-space-size=460 dist/src/main",
     "start:worker": "node --max-old-space-size=460 dist/src/worker",
+    "seed:demo": "ts-node scripts/seed-demo-data.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",
