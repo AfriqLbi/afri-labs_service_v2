@@ -26,7 +26,7 @@
     "@nestjs/mongoose": "^10.1.0",
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.0.0",
-    "@nestjs/swagger": "^12.2.0",
+    "@nestjs/swagger": "^7.4.2",
     "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.9.0",
