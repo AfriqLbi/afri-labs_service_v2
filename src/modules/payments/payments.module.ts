@@ -7,6 +7,8 @@ import { FlutterwaveProvider } from "./providers/flutterwave.provider";
 import { StripeProvider } from "./providers/stripe.provider";
 import { paymentProviderRegistryProvider } from "./payment-provider.registry";
 import { PaymentsService } from "./payments.service";
+import { PaymentRouter } from "./payment-router.service";
+import { PaymentsInitController } from "./payments-init.controller";
 import { PaymentsWebhookController } from "./payments-webhook.controller";
 import { PaymentsStatusController } from "./payments-status.controller";
 import { PaymentsRefundController } from "./payments-refund.controller";
@@ -86,6 +88,7 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
     PaymentsWebhookController,
     PaymentsStatusController,
     PaymentsRefundController,
+    PaymentsInitController,
   ],
   providers: [
     // Gateway adapters
@@ -96,11 +99,12 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
     paymentProviderRegistryProvider,
     // Service
     PaymentsService,
+    PaymentRouter,
     // payments-queue worker (Task 23.4)
     ProcessWebhookProcessor,
     // reconcile-pending repeatable sweep worker (Task 23.6)
     ReconcilePendingProcessor,
   ],
-  exports: [PaymentsService],
+  exports: [PaymentsService, PaymentRouter],
 })
 export class PaymentsModule {}

@@ -18,6 +18,7 @@ export const validationSchema = Joi.object({
   FLUTTERWAVE_WEBHOOK_SECRET: Joi.string().required(),
   STRIPE_SECRET_KEY: Joi.string().required(),
   STRIPE_WEBHOOK_SECRET: Joi.string().required(),
+  STRIPE_ENABLED: Joi.string().valid("true", "false").default("false"),
   APP_ENV: Joi.string()
     .valid("development", "staging", "production")
     .default("development"),
@@ -54,6 +55,7 @@ export interface AppConfig {
     secretKey: string;
     webhookSecret: string;
   };
+  stripeEnabled: boolean;
   appEnv: string;
   port: number;
   corsOrigin: string;
@@ -88,6 +90,7 @@ export const configuration = (): AppConfig => ({
     secretKey: process.env["STRIPE_SECRET_KEY"] as string,
     webhookSecret: process.env["STRIPE_WEBHOOK_SECRET"] as string,
   },
+  stripeEnabled: (process.env["STRIPE_ENABLED"] ?? "false") === "true",
   appEnv: process.env["APP_ENV"] ?? "development",
   port: parseInt(process.env["PORT"] ?? "3000", 10),
   corsOrigin: process.env["CORS_ORIGIN"] ?? "http://localhost:3001",

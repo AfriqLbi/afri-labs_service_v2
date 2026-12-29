@@ -138,6 +138,17 @@ export class PaymentsService {
     private readonly notificationsQueue: Queue,
   ) {}
 
+  /** Resolve a registered provider by gateway name; 422 when unknown. */
+  resolveProviderByName(name: string): PaymentProvider {
+    const provider = this.registry.get(name);
+    if (!provider) {
+      throw new UnprocessableEntityException(
+        `Unknown payment gateway: "${name}". Supported gateways: ${[...this.registry.keys()].join(", ")}`,
+      );
+    }
+    return provider;
+  }
+
   /**
    * Returns the first-priority payment provider for the given country.
    *
@@ -178,6 +189,7 @@ export class PaymentsService {
    */
   async initiatePayment(
     input: InitiatePaymentInput,
+    providerName?: string,
   ): Promise<InitiatePaymentResult> {
     const country = await this.countryModel.findById(input.countryId).exec();
     if (!country) {
@@ -187,7 +199,9 @@ export class PaymentsService {
       });
     }
 
-    const provider = this.getProviderForCountry(country);
+    const provider = providerName
+      ? this.resolveProviderByName(providerName)
+      : this.getProviderForCountry(country);
 
     const result = await provider.initiate({
       orderId: input.orderId,

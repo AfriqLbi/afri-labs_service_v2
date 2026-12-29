@@ -34,6 +34,8 @@ import { NewslettersModule } from "./modules/newsletters/newsletters.module";
 import { ReportsModule } from "./modules/reports/reports.module";
 import { MeasurementProfilesModule } from "./modules/measurement-profiles/measurement-profiles.module";
 import { LookbooksModule } from "./modules/lookbooks/lookbooks.module";
+import { GeoCurrencyModule } from "./modules/geo-currency/geo-currency.module";
+import { AnalyticsModule } from "./modules/analytics/analytics.module";
 
 @Module({
   imports: [
@@ -84,6 +86,8 @@ import { LookbooksModule } from "./modules/lookbooks/lookbooks.module";
     ReportsModule,
     MeasurementProfilesModule,
     LookbooksModule,
+    GeoCurrencyModule,
+    AnalyticsModule,
   ],
 })
 export class AppModule implements NestModule {
