@@ -50,6 +50,16 @@ export interface VariantWithPriceAndStock {
   /** onHand − reserved; null when no StockLevel row exists (treat as 0). */
   availableStock: number | null;
   inStock: boolean;
+  /**
+   * Availability status for the storefront UI:
+   *   "in_stock"   — available > 0
+   *   "preorder"   — available <= 0 and preorderEnabled = true
+   *   "out_of_stock" — available <= 0 and preorderEnabled = false
+   */
+  availabilityStatus: "in_stock" | "preorder" | "out_of_stock";
+  preorderEnabled: boolean;
+  /** Lead days shown on preorder confirmation; null when preorderEnabled is false. */
+  preorderLeadDays: number | null;
 }
 
 /** Enriched product listing item — includes cheapest price and total stock. */
@@ -336,12 +346,25 @@ export class CatalogueService {
   private async resolveStock(
     storeId: string,
     variantId: Types.ObjectId,
-  ): Promise<number | null> {
+  ): Promise<{
+    available: number | null;
+    preorderEnabled: boolean;
+    preorderLeadDays: number | null;
+  }> {
     const level = await this.stockLevelModel
       .findOne({ storeId: new Types.ObjectId(storeId), variantId })
       .exec();
-    if (!level) return null;
-    return Math.max(0, (level.onHand ?? 0) - (level.reserved ?? 0));
+    if (!level)
+      return {
+        available: null,
+        preorderEnabled: false,
+        preorderLeadDays: null,
+      };
+    return {
+      available: Math.max(0, (level.onHand ?? 0) - (level.reserved ?? 0)),
+      preorderEnabled: level.preorderEnabled ?? false,
+      preorderLeadDays: level.preorderLeadDays ?? null,
+    };
   }
 
   private async enrichVariant(
@@ -349,7 +372,7 @@ export class CatalogueService {
     storeId: string,
   ): Promise<VariantWithPriceAndStock> {
     const variantId = variant._id as Types.ObjectId;
-    const [priceData, available] = await Promise.all([
+    const [priceData, stockData] = await Promise.all([
       this.resolvePrice(storeId, variantId),
       this.resolveStock(storeId, variantId),
     ]);
@@ -359,6 +382,17 @@ export class CatalogueService {
       for (const [k, v] of variant.attributes.entries()) attrs[k] = v;
     } else if (variant.attributes) {
       Object.assign(attrs, variant.attributes as Record<string, string>);
+    }
+
+    const available = stockData.available;
+    const preorderEnabled = stockData.preorderEnabled;
+    let availabilityStatus: "in_stock" | "preorder" | "out_of_stock";
+    if ((available ?? 0) > 0) {
+      availabilityStatus = "in_stock";
+    } else if (preorderEnabled) {
+      availabilityStatus = "preorder";
+    } else {
+      availabilityStatus = "out_of_stock";
     }
 
     return {
@@ -372,6 +406,9 @@ export class CatalogueService {
       currency: priceData?.currency ?? null,
       availableStock: available,
       inStock: (available ?? 0) > 0,
+      availabilityStatus,
+      preorderEnabled,
+      preorderLeadDays: stockData.preorderLeadDays,
     };
   }
 
@@ -396,10 +433,11 @@ export class CatalogueService {
     await Promise.all(
       variants.map(async (v) => {
         const variantId = v._id as Types.ObjectId;
-        const [priceData, available] = await Promise.all([
+        const [priceData, stockData] = await Promise.all([
           this.resolvePrice(storeId, variantId),
           this.resolveStock(storeId, variantId),
         ]);
+        const available = stockData.available;
         if (
           priceData &&
           (fromPriceMinorUnits === null ||
@@ -443,7 +481,7 @@ export class CatalogueService {
 
   async createVariant(
     dto: CreateVariantDto,
-    _ctx: ScopeContext,
+    ctx: ScopeContext,
   ): Promise<VariantDocument> {
     // Size chart validation — resolve the parent StoreProduct's country
     if (dto.attributes) {
@@ -465,16 +503,17 @@ export class CatalogueService {
       }
     }
 
+    let doc: VariantDocument;
     try {
-      const doc = await this.variantModel.create({
-        ...dto,
+      doc = await this.variantModel.create({
         storeProductId: new Types.ObjectId(dto.storeProductId),
         storeId: new Types.ObjectId(dto.storeId),
+        sku: dto.sku,
+        isActive: dto.isActive !== false,
         attributes: dto.attributes
           ? new Map(Object.entries(dto.attributes))
           : undefined,
       });
-      return doc;
     } catch (err: unknown) {
       if ((err as { code?: number }).code === 11000) {
         throw new ConflictException(
@@ -483,6 +522,91 @@ export class CatalogueService {
       }
       throw err;
     }
+
+    const variantId = doc._id as Types.ObjectId;
+
+    // Resolve countryId: use dto.countryId, or fall back to the parent StoreProduct's countryId
+    let resolvedCountryId: string | null = dto.countryId ?? null;
+    if (!resolvedCountryId) {
+      const parent = await this.storeProductModel
+        .findById(new Types.ObjectId(dto.storeProductId))
+        .exec();
+      resolvedCountryId = parent ? String(parent.countryId) : null;
+    }
+
+    // Seed StockLevel when initialStock is provided
+    if (
+      resolvedCountryId &&
+      dto.initialStock !== undefined &&
+      dto.initialStock >= 0
+    ) {
+      await this.stockLevelModel
+        .findOneAndUpdate(
+          {
+            storeId: new Types.ObjectId(dto.storeId),
+            variantId,
+          },
+          {
+            $setOnInsert: {
+              storeId: new Types.ObjectId(dto.storeId),
+              countryId: new Types.ObjectId(resolvedCountryId),
+              variantId,
+              onHand: dto.initialStock,
+              reserved: 0,
+              inTransit: 0,
+              averageCost: 0,
+              lowStockThreshold: null,
+              preorderEnabled: dto.preorderEnabled ?? false,
+              preorderLeadDays: dto.preorderLeadDays ?? null,
+            },
+          },
+          { upsert: true, new: true },
+        )
+        .exec();
+    } else if (dto.preorderEnabled) {
+      // No initial stock but preorder flag requested — create a zero-stock level
+      if (resolvedCountryId) {
+        await this.stockLevelModel
+          .findOneAndUpdate(
+            { storeId: new Types.ObjectId(dto.storeId), variantId },
+            {
+              $setOnInsert: {
+                storeId: new Types.ObjectId(dto.storeId),
+                countryId: new Types.ObjectId(resolvedCountryId),
+                variantId,
+                onHand: 0,
+                reserved: 0,
+                inTransit: 0,
+                averageCost: 0,
+                lowStockThreshold: null,
+                preorderEnabled: true,
+                preorderLeadDays: dto.preorderLeadDays ?? null,
+              },
+            },
+            { upsert: true, new: true },
+          )
+          .exec();
+      }
+    }
+
+    // Seed StockItemPrice when initialPrice + initialCurrency are provided
+    if (dto.initialPrice && dto.initialCurrency) {
+      await this.stockItemPriceModel.create({
+        storeId: new Types.ObjectId(dto.storeId),
+        countryId: resolvedCountryId
+          ? new Types.ObjectId(resolvedCountryId)
+          : null,
+        variantId,
+        price: dto.initialPrice,
+        currency: dto.initialCurrency,
+        effectiveFrom: null,
+        effectiveTo: null,
+        createdBy: new Types.ObjectId(ctx.userId),
+        createdAt: new Date(),
+      });
+    }
+
+    return doc;
   }
 
   async getVariant(id: string, ctx: ScopeContext): Promise<VariantDocument> {
@@ -608,5 +732,67 @@ export class CatalogueService {
     );
 
     return { storeProduct: newStoreProduct, variants: duplicatedVariants };
+  }
+
+  // ─── Stock/preorder settings ────────────────────────────────────────────────
+
+  /**
+   * Update preorder settings and low-stock threshold on the StockLevel row
+   * for a given (variantId, storeId) pair. Creates the row if it doesn't
+   * exist yet (zero stock, preorder enabled).
+   */
+  async updateVariantStockSettings(
+    variantId: string,
+    storeId: string,
+    patch: {
+      preorderEnabled?: boolean;
+      preorderLeadDays?: number | null;
+      lowStockThreshold?: number | null;
+    },
+  ): Promise<{ variantId: string; storeId: string } & typeof patch> {
+    const $set: Record<string, unknown> = {};
+    if (patch.preorderEnabled !== undefined)
+      $set["preorderEnabled"] = patch.preorderEnabled;
+    if (patch.preorderLeadDays !== undefined)
+      $set["preorderLeadDays"] = patch.preorderLeadDays;
+    if (patch.lowStockThreshold !== undefined)
+      $set["lowStockThreshold"] = patch.lowStockThreshold;
+
+    if (Object.keys($set).length === 0) {
+      return { variantId, storeId, ...patch };
+    }
+
+    // Fetch the variant to resolve countryId for a possible upsert
+    const variant = await this.variantModel
+      .findById(new Types.ObjectId(variantId))
+      .exec();
+    const parent = variant
+      ? await this.storeProductModel.findById(variant.storeProductId).exec()
+      : null;
+    const countryId = parent ? String(parent.countryId) : null;
+
+    await this.stockLevelModel
+      .findOneAndUpdate(
+        {
+          storeId: new Types.ObjectId(storeId),
+          variantId: new Types.ObjectId(variantId),
+        },
+        {
+          $set,
+          $setOnInsert: {
+            storeId: new Types.ObjectId(storeId),
+            variantId: new Types.ObjectId(variantId),
+            countryId: countryId ? new Types.ObjectId(countryId) : null,
+            onHand: 0,
+            reserved: 0,
+            inTransit: 0,
+            averageCost: 0,
+          },
+        },
+        { upsert: true, new: true },
+      )
+      .exec();
+
+    return { variantId, storeId, ...patch };
   }
 }

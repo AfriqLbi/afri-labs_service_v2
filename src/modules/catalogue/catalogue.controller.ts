@@ -244,4 +244,32 @@ export class CatalogueController {
   deleteVariant(): never {
     throw new MethodNotAllowedException("Variants cannot be deleted");
   }
+
+  /**
+   * PATCH /api/v1/variants/:id/stock-settings
+   * Update preorder flag and lead days on the StockLevel for a variant.
+   * Also allows adjusting the lowStockThreshold alert.
+   */
+  @Patch("variants/:id/stock-settings")
+  @Roles("super_admin", "country_manager", "store_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Update stock/preorder settings for a variant" })
+  updateStockSettings(
+    @Param("id") id: string,
+    @Body()
+    dto: {
+      storeId: string;
+      preorderEnabled?: boolean;
+      preorderLeadDays?: number | null;
+      lowStockThreshold?: number | null;
+    },
+    @CurrentUser() ctx: ScopeContext,
+  ) {
+    void ctx;
+    return this.service.updateVariantStockSettings(id, dto.storeId, {
+      preorderEnabled: dto.preorderEnabled,
+      preorderLeadDays: dto.preorderLeadDays,
+      lowStockThreshold: dto.lowStockThreshold,
+    });
+  }
 }

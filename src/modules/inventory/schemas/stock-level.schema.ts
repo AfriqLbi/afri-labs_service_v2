@@ -42,6 +42,21 @@ export class StockLevel {
   @Prop({ type: Number, default: null })
   lowStockThreshold!: number | null;
 
+  /**
+   * When true and available stock reaches zero, the storefront shows
+   * "Preorder" instead of "Out of stock". Orders can still be placed;
+   * they are fulfilled once new stock arrives.
+   */
+  @Prop({ type: Boolean, default: false })
+  preorderEnabled!: boolean;
+
+  /**
+   * Estimated lead time in calendar days shown to the customer on the
+   * preorder confirmation. Only meaningful when preorderEnabled is true.
+   */
+  @Prop({ type: Number, default: null })
+  preorderLeadDays!: number | null;
+
   /** Computed at read time — never persisted. */
   get available(): number {
     return this.onHand - this.reserved;
