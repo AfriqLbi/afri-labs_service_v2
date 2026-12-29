@@ -3,7 +3,10 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { Coupon, CouponSchema } from "./schemas/coupon.schema";
 import { CouponUsage, CouponUsageSchema } from "./schemas/coupon-usage.schema";
 import { CouponsService } from "./coupons.service";
-import { CouponsController } from "./coupons.controller";
+import {
+  CouponsController,
+  PromotionsCompatController,
+} from "./coupons.controller";
 
 @Module({
   imports: [
@@ -12,7 +15,7 @@ import { CouponsController } from "./coupons.controller";
       { name: CouponUsage.name, schema: CouponUsageSchema },
     ]),
   ],
-  controllers: [CouponsController],
+  controllers: [CouponsController, PromotionsCompatController],
   providers: [CouponsService],
   exports: [CouponsService],
 })

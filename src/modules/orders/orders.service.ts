@@ -733,6 +733,84 @@ export class OrdersService {
   // Expose the state machine statically for external callers
   readonly stateMachine = OrderStateMachine;
 
+  // ─── Order reference lookup (v1 compat) ───────────────────────────────────
+
+  /**
+   * Find a single order by its human-readable orderNumber (v1 shape).
+   * Returns a slim public projection: _id, orderNumber, status,
+   * customerEmail/guestEmail, paymentProvider hint.
+   */
+  async findByReference(ref: string): Promise<OrderDocument> {
+    const order = await this.orderModel.findOne({ orderNumber: ref }).exec();
+    if (!order) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: `Order with reference ${ref} not found`,
+      });
+    }
+    return order;
+  }
+
+  // ─── Admin status transitions ─────────────────────────────────────────────
+
+  /**
+   * Transition an order to a new status on behalf of a staff actor.
+   * Accepts any valid transition; callers supply the target status.
+   * Scope: super_admin can transition any order; other staff only within
+   * their storeIds.
+   */
+  async transitionOrderForAdmin(
+    orderId: string,
+    to: string,
+    ctx: ScopeContext,
+  ): Promise<OrderDocument> {
+    const order = await this.findById(orderId);
+
+    // Scope check for non-super_admin
+    if (!ctx.roles.includes("super_admin")) {
+      const orderStoreId = String(order.storeId);
+      if (!ctx.storeIds.includes(orderStoreId)) {
+        throw new ForbiddenException({
+          code: ErrorCode.SCOPE_VIOLATION,
+          message: `Order belongs to store ${orderStoreId}, outside your scope`,
+        });
+      }
+    }
+
+    OrderStateMachine.assertCanTransition(
+      order.status as OrderStatus,
+      to as OrderStatus,
+    );
+
+    const updated = await this.orderModel
+      .findOneAndUpdate(
+        { _id: order._id, version: order.version },
+        { $set: { status: to as OrderStatus }, $inc: { version: 1 } },
+        { new: true },
+      )
+      .exec();
+
+    if (!updated) {
+      throw new ConflictException({
+        code: ErrorCode.ORDER_VERSION_CONFLICT,
+        message: `Order ${orderId} was modified concurrently. Reload and retry.`,
+      });
+    }
+
+    this.auditService.enqueue({
+      entity: "Order",
+      entityId: orderId,
+      action: "order_status_changed",
+      actorId: ctx.userId,
+      storeId: String(order.storeId),
+      countryId: String(order.countryId),
+      before: { status: order.status },
+      after: { status: to },
+    });
+
+    return updated;
+  }
+
   // ─── Customer / staff order list ──────────────────────────────────────────
 
   /**

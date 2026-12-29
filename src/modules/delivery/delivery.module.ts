@@ -15,6 +15,7 @@ import { Order, OrderSchema } from "../orders/schemas/order.schema";
 import { User, UserSchema } from "../auth/schemas/user.schema";
 import { DeliveryController } from "./delivery.controller";
 import { ShipmentController } from "./shipment.controller";
+import { ShippingEstimateController } from "./shipping-estimate.controller";
 import { DeliveryService } from "./delivery.service";
 import { ShipmentService } from "./shipment.service";
 import { AddressValidatorService } from "./address-validator.service";
@@ -67,7 +68,11 @@ import { QUEUE_NAMES } from "../../core/queues/queue-names";
     // NotificationsModule; we only enqueue here.
     BullModule.registerQueue({ name: QUEUE_NAMES.NOTIFICATIONS }),
   ],
-  controllers: [DeliveryController, ShipmentController],
+  controllers: [
+    DeliveryController,
+    ShipmentController,
+    ShippingEstimateController,
+  ],
   providers: [DeliveryService, ShipmentService, AddressValidatorService],
   exports: [DeliveryService, ShipmentService, AddressValidatorService],
 })

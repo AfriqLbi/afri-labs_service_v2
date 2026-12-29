@@ -14,10 +14,7 @@ import {
   StockLevel,
   StockLevelDocument,
 } from "../inventory/schemas/stock-level.schema";
-import {
-  Store,
-  StoreDocument,
-} from "../organisation/schemas/store.schema";
+import { Store, StoreDocument } from "../organisation/schemas/store.schema";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 
 const PAID_STATUSES = [
@@ -65,7 +62,13 @@ export class AnalyticsService {
       await Promise.all([
         this.orderModel.aggregate([
           { $match: base },
-          { $group: { _id: null, total: { $sum: "$total" }, count: { $sum: 1 } } },
+          {
+            $group: {
+              _id: null,
+              total: { $sum: "$total" },
+              count: { $sum: 1 },
+            },
+          },
         ]),
         this.orderModel.countDocuments(this.orderFilter(ctx)),
         this.orderModel.countDocuments({
@@ -109,7 +112,10 @@ export class AnalyticsService {
       },
       {
         $group: {
-          _id: { year: { $year: "$createdAt" }, month: { $month: "$createdAt" } },
+          _id: {
+            year: { $year: "$createdAt" },
+            month: { $month: "$createdAt" },
+          },
           revenue: { $sum: "$total" },
           orders: { $sum: 1 },
         },
@@ -117,7 +123,21 @@ export class AnalyticsService {
       { $sort: { "_id.year": 1, "_id.month": 1 } },
     ]);
 
-    const names = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const names = [
+      "",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
     return result.map((r) => ({
       month: names[Number(r._id.month)] ?? "",
       year: Number(r._id.year),
@@ -228,11 +248,14 @@ export class AnalyticsService {
 
     return Promise.all(
       levels.map(async (level) => {
-        const storeProduct = await this.storeProductModel
-          .findById(level.variantId ? undefined : undefined)
+        // Look up the StoreProduct associated with this stock level's variantId.
+        const variant = await this.storeProductModel
+          .findOne({ variants: level.variantId })
+          .select("name")
+          .lean()
           .exec()
           .catch(() => null);
-        void storeProduct;
+
         const store = await this.storeModel
           .findById(level.storeId)
           .select("name code")
@@ -241,11 +264,12 @@ export class AnalyticsService {
 
         return {
           _id: String((level as unknown as { _id: Types.ObjectId })._id),
-          title: `Variant ${String(level.variantId)}`,
+          title: variant?.name ?? `Variant ${String(level.variantId)}`,
           sku: `variant-${String(level.variantId).slice(-6)}`,
           stock: level.onHand ?? 0,
           reserved: level.reserved ?? 0,
-          categoryName: store?.code ?? "",
+          available: Math.max(0, (level.onHand ?? 0) - (level.reserved ?? 0)),
+          storeName: store?.name ?? store?.code ?? "",
         };
       }),
     );

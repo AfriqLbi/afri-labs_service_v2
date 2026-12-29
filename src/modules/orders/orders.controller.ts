@@ -27,6 +27,7 @@ import { OrdersService, CreateOrderResult } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
 import { CurrentUser } from "../../core/scope/current-user.decorator";
 import { Public } from "../../shared/decorators/public.decorator";
+import { Roles } from "../../shared/decorators/roles.decorator";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 import { ErrorCode } from "../../shared/types/error-codes";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -38,6 +39,7 @@ import {
   OrderReadAccessGuard,
   OrderWriteAccessGuard,
 } from "./guards/orders-access.guard";
+import { PaymentRouter } from "../payments/payment-router.service";
 
 type OrderRouteRequest = Request & {
   guestUser?: GuestUser;
@@ -88,7 +90,10 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
 @Controller("orders")
 @UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly paymentRouter: PaymentRouter,
+  ) {}
 
   /**
    * GET /api/v1/orders — list orders for the authenticated caller.
@@ -235,5 +240,115 @@ export class OrdersController {
   ): Promise<Record<string, unknown>> {
     const order = await this.ordersService.cancelOrderForCaller(id, ctx);
     return toPlainOrder(order);
+  }
+
+  // ─── V1 compatibility routes ───────────────────────────────────────────────
+
+  /**
+   * GET /api/v1/orders/reference/:ref — look up an order by orderNumber.
+   *
+   * Public so the storefront's order-tracking page can display status
+   * without authentication.
+   */
+  @Get("reference/:ref")
+  @Public()
+  @ApiOperation({ summary: "Get order by order reference number" })
+  async getByReference(
+    @Param("ref") ref: string,
+  ): Promise<Record<string, unknown>> {
+    const order = await this.ordersService.findByReference(ref);
+    return toPlainOrder(order);
+  }
+
+  /**
+   * POST /api/v1/orders/:id/pay — create a hosted checkout URL for an order.
+   *
+   * Public (guests with order ID can request a checkout URL). Payment
+   * confirmation still happens exclusively via gateway webhooks.
+   */
+  @Post(":id/pay")
+  @Public()
+  @UseGuards(OptionalOrderAuthGuard)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Get a hosted payment URL for an existing order" })
+  @ApiCreatedResponse({ description: "Hosted checkout URL" })
+  async payOrder(
+    @Param("id") id: string,
+    @Body() body: { provider?: string },
+  ): Promise<Record<string, unknown>> {
+    const result = await this.paymentRouter.initializeForOrder(
+      id,
+      body.provider as "paystack" | "flutterwave" | "stripe" | undefined,
+    );
+    return result as Record<string, unknown>;
+  }
+}
+
+/** Admin-only order management (fulfil / cancel / production-stage). */
+@ApiTags("Admin — Orders")
+@ApiBearerAuth("access-token")
+@Controller("admin/orders")
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
+export class AdminOrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Patch(":id/fulfil")
+  @Roles("super_admin", "country_manager", "store_manager")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Mark an order as delivered (admin fulfil)" })
+  async fulfil(
+    @Param("id") id: string,
+    @CurrentUser() ctx: ScopeContext,
+  ): Promise<Record<string, unknown>> {
+    const order = await this.ordersService.transitionOrderForAdmin(
+      id,
+      "delivered",
+      ctx,
+    );
+    return order.toObject
+      ? order.toObject()
+      : (order as unknown as Record<string, unknown>);
+  }
+
+  @Patch(":id/cancel")
+  @Roles("super_admin", "country_manager", "store_manager")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Admin cancel an order" })
+  async cancel(
+    @Param("id") id: string,
+    @CurrentUser() ctx: ScopeContext,
+  ): Promise<Record<string, unknown>> {
+    const order = await this.ordersService.transitionOrderForAdmin(
+      id,
+      "cancelled",
+      ctx,
+    );
+    return order.toObject
+      ? order.toObject()
+      : (order as unknown as Record<string, unknown>);
+  }
+
+  @Patch(":id/production-stage")
+  @Roles(
+    "super_admin",
+    "country_manager",
+    "store_manager",
+    "tailor",
+    "store_staff",
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Advance order to in_production stage" })
+  async toProduction(
+    @Param("id") id: string,
+    @CurrentUser() ctx: ScopeContext,
+  ): Promise<Record<string, unknown>> {
+    const order = await this.ordersService.transitionOrderForAdmin(
+      id,
+      "in_production",
+      ctx,
+    );
+    return order.toObject
+      ? order.toObject()
+      : (order as unknown as Record<string, unknown>);
   }
 }

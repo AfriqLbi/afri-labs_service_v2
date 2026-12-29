@@ -26,6 +26,7 @@ import { Roles } from "../../shared/decorators/roles.decorator";
 import { Public } from "../../shared/decorators/public.decorator";
 import { ScopeContext } from "../../shared/types/scope-context.types";
 import { CatalogCompatService } from "./catalog-compat.service";
+import { AnalyticsService } from "../analytics/analytics.service";
 
 /** Public storefront catalog — v1 URL shapes. */
 @ApiTags("Catalog")
@@ -118,7 +119,13 @@ export class AdminCatalogCompatController {
   constructor(private readonly compat: CatalogCompatService) {}
 
   @Get("admin/catalog/products")
-  @Roles("super_admin", "country_manager", "store_manager", "store_staff", "finance")
+  @Roles(
+    "super_admin",
+    "country_manager",
+    "store_manager",
+    "store_staff",
+    "finance",
+  )
   @ApiOperation({ summary: "List products for the admin catalogue screen" })
   listProducts(
     @Headers("x-company-id") companyHeader: string | undefined,
@@ -179,7 +186,9 @@ export class AdminCatalogCompatController {
 
   @Get("admin/catalog/brands")
   @Roles("super_admin", "country_manager", "store_manager", "store_staff")
-  listBrands() { return this.compat.listBrands(); }
+  listBrands() {
+    return this.compat.listBrands();
+  }
 
   @Post("admin/catalog/brands")
   @Roles("super_admin", "country_manager", "store_manager")
@@ -193,16 +202,22 @@ export class AdminCatalogCompatController {
   updateBrand(
     @Param("id") id: string,
     @Body() dto: Partial<{ name: string; logoUrl: string }>,
-  ) { return this.compat.updateBrand(id, dto); }
+  ) {
+    return this.compat.updateBrand(id, dto);
+  }
 
   @Delete("admin/catalog/brands/:id")
   @Roles("super_admin")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteBrand(@Param("id") id: string) { await this.compat.deleteBrand(id); }
+  async deleteBrand(@Param("id") id: string) {
+    await this.compat.deleteBrand(id);
+  }
 
   @Get("admin/catalog/categories")
   @Roles("super_admin", "country_manager", "store_manager", "store_staff")
-  listCategories() { return this.compat.listCategories(); }
+  listCategories() {
+    return this.compat.listCategories();
+  }
 
   @Post("admin/catalog/categories")
   @Roles("super_admin", "country_manager", "store_manager")
@@ -213,14 +228,19 @@ export class AdminCatalogCompatController {
 
   @Patch("admin/catalog/categories/:id")
   @Roles("super_admin", "country_manager", "store_manager")
-  updateCategory(@Param("id") id: string, @Body() dto: Record<string, unknown>) {
+  updateCategory(
+    @Param("id") id: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
     return this.compat.updateCategory(id, dto);
   }
 
   @Delete("admin/catalog/categories/:id")
   @Roles("super_admin")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteCategory(@Param("id") id: string) { await this.compat.deleteCategory(id); }
+  async deleteCategory(@Param("id") id: string) {
+    await this.compat.deleteCategory(id);
+  }
 }
 
 /** Admin inventory compatibility controller — v1 URL shapes. */
@@ -229,11 +249,16 @@ export class AdminCatalogCompatController {
 @Controller("admin/inventory")
 @UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AdminInventoryCompatController {
-  constructor(private readonly compat: CatalogCompatService) {}
+  constructor(
+    private readonly compat: CatalogCompatService,
+    private readonly analyticsService: AnalyticsService,
+  ) {}
 
   @Patch("stock")
   @Roles("super_admin", "country_manager", "store_manager")
-  @ApiOperation({ summary: "Set a product's absolute stock across its variants" })
+  @ApiOperation({
+    summary: "Set a product's absolute stock across its variants",
+  })
   async setStock(
     @Body() dto: { productId: string; stock: number },
     @CurrentUser() ctx: ScopeContext,
@@ -246,8 +271,6 @@ export class AdminInventoryCompatController {
   @Roles("super_admin", "country_manager", "store_manager", "finance")
   @ApiOperation({ summary: "List low-stock variants" })
   lowStock(@CurrentUser() ctx: ScopeContext) {
-    // Delegate to analytics service if available; fall back to empty list.
-    void ctx;
-    return [];
+    return this.analyticsService.getLowStockProducts(ctx);
   }
 }

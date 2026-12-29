@@ -24,7 +24,7 @@ import { OrderNumberService } from "./order-number.service";
 import { OrderStateService } from "./order-state-machine";
 import { OrderRoutingService } from "./order-routing.service";
 import { OrdersService } from "./orders.service";
-import { OrdersController } from "./orders.controller";
+import { OrdersController, AdminOrdersController } from "./orders.controller";
 import { DeliveryModule } from "../delivery/delivery.module";
 import {
   OptionalOrderAuthGuard,
@@ -34,6 +34,7 @@ import {
 import { PricingModule } from "../pricing/pricing.module";
 import { InventoryModule } from "../inventory/inventory.module";
 import { AuthModule } from "../auth/auth.module";
+import { PaymentsModule } from "../payments/payments.module";
 
 /**
  * OrdersModule
@@ -90,6 +91,9 @@ import { AuthModule } from "../auth/auth.module";
     AuthModule,
     // DeliveryModule is imported for AddressValidatorService (optional inject)
     DeliveryModule,
+    // PaymentsModule is imported so PaymentRouter is available for
+    // OrdersController.payOrder() (v1 compat POST /orders/:id/pay)
+    PaymentsModule,
   ],
   providers: [
     OrderNumberService,
@@ -102,7 +106,7 @@ import { AuthModule } from "../auth/auth.module";
     OrderWriteAccessGuard,
     OptionalOrderAuthGuard,
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, AdminOrdersController],
   exports: [
     OrderNumberService,
     OrderStateService,

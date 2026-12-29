@@ -40,6 +40,7 @@ import { CloudinaryService } from "./cloudinary.service";
 import { MediaController } from "./media.controller";
 import { CatalogueCacheService } from "./cache/catalogue-cache.service";
 import { AuthModule } from "../auth/auth.module";
+import { AnalyticsModule } from "../analytics/analytics.module";
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { AuthModule } from "../auth/auth.module";
       { name: Store.name, schema: StoreSchema },
     ]),
     AuthModule,
+    AnalyticsModule,
   ],
   controllers: [
     CatalogueController,
