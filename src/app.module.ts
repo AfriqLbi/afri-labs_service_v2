@@ -1,10 +1,14 @@
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { configuration, validationSchema } from "./core/config";
 import { CoreModule } from "./core/core.module";
 import { GeoIpMiddleware } from "./core/middleware/geoip.middleware";
+import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard";
+import { RolesGuard } from "./modules/auth/guards/roles.guard";
+import { ScopeGuard } from "./core/scope/scope.guard";
 import { OrganisationModule } from "./modules/organisation/organisation.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CatalogueModule } from "./modules/catalogue/catalogue.module";
@@ -88,6 +92,22 @@ import { AnalyticsModule } from "./modules/analytics/analytics.module";
     LookbooksModule,
     GeoCurrencyModule,
     AnalyticsModule,
+  ],
+  /**
+   * Global guard chain — applied to every route in every module.
+   *
+   * Order matters: JwtAuthGuard runs first (verifies the JWT and rejects
+   * anonymous requests on non-@Public routes), then ScopeGuard (extracts
+   * roles/storeIds/countryIds from the token and attaches ScopeContext to the
+   * request), then RolesGuard (checks @Roles() metadata against the context).
+   *
+   * Routes decorated with @Public() skip all three guards.
+   * Routes with no @Roles() decorator pass the RolesGuard automatically.
+   */
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: ScopeGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule implements NestModule {
