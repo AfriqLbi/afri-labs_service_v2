@@ -128,6 +128,23 @@ export class OrdersController {
   }
 
   /**
+   * GET /api/v1/orders/reference/:ref — look up an order by orderNumber.
+   *
+   * Public so the storefront's order-tracking page can display status
+   * without authentication. Declared BEFORE GET :id so NestJS matches
+   * the literal segment "reference" first and never routes it to findOrderForCaller.
+   */
+  @Get("reference/:ref")
+  @Public()
+  @ApiOperation({ summary: "Get order by order reference number" })
+  async getByReference(
+    @Param("ref") ref: string,
+  ): Promise<Record<string, unknown>> {
+    const order = await this.ordersService.findByReference(ref);
+    return toPlainOrder(order);
+  }
+
+  /**
    * POST /api/v1/orders — create an order snapshot (Requirement 24.4).
    *
    * Public so anonymous guest checkout works. Authenticated customers have
@@ -235,22 +252,6 @@ export class OrdersController {
     @CurrentUser() ctx: ScopeContext,
   ): Promise<Record<string, unknown>> {
     const order = await this.ordersService.cancelOrderForCaller(id, ctx);
-    return toPlainOrder(order);
-  }
-
-  /**
-   * GET /api/v1/orders/reference/:ref — look up an order by orderNumber.
-   *
-   * Public so the storefront's order-tracking page can display status
-   * without authentication.
-   */
-  @Get("reference/:ref")
-  @Public()
-  @ApiOperation({ summary: "Get order by order reference number" })
-  async getByReference(
-    @Param("ref") ref: string,
-  ): Promise<Record<string, unknown>> {
-    const order = await this.ordersService.findByReference(ref);
     return toPlainOrder(order);
   }
 }

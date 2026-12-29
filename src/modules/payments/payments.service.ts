@@ -272,7 +272,7 @@ export class PaymentsService {
    */
   async getPaymentStatus(
     reference: string,
-    ctx: ScopeContext,
+    ctx: ScopeContext | null,
   ): Promise<VerifyResult & { paymentStatus: PaymentStatus }> {
     const payment = await this.paymentModel.findOne({ reference }).exec();
     if (!payment) {
@@ -290,7 +290,12 @@ export class PaymentsService {
       });
     }
 
-    this.assertPaymentAccess(payment, order, ctx);
+    // Unauthenticated callers (guests arriving from the payment gateway
+    // redirect) are allowed to read status — the reference itself is the
+    // unguessable credential. Authenticated callers are still scope-checked.
+    if (ctx) {
+      this.assertPaymentAccess(payment, order, ctx);
+    }
 
     const provider = this.registry.get(String(payment.provider));
     if (!provider) {
