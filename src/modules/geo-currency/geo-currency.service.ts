@@ -219,16 +219,17 @@ export class GeoCurrencyService implements OnModuleInit {
     const now = new Date();
     const rates: Record<string, number> = {};
     try {
-      const res = await fetch(
-        "https://api.exchangerate.host/latest?base=NGN&symbols=" +
-          SUPPORTED_CURRENCIES.filter((c) => c !== "NGN").join(","),
-      );
+      // open.er-api.com — free, no key, no registration required.
+      // Returns rates relative to NGN as the base currency.
+      const res = await fetch("https://open.er-api.com/v6/latest/NGN");
       if (res.ok) {
         const data = (await res.json()) as {
-          success?: boolean;
+          result?: string;
           rates?: Record<string, number>;
         };
-        if (data.success && data.rates) Object.assign(rates, data.rates);
+        if (data.result === "success" && data.rates) {
+          Object.assign(rates, data.rates);
+        }
       }
     } catch (err) {
       this.logger.warn(
@@ -245,7 +246,7 @@ export class GeoCurrencyService implements OnModuleInit {
             rate:
               code === "NGN" ? 1 : (rates[code] ?? FALLBACK_RATES[code] ?? 1),
             refreshedAt: now,
-            source: code === "NGN" ? "base" : "exchangerate.host",
+            source: code === "NGN" ? "base" : "open.er-api.com",
           },
         },
         upsert: true,
