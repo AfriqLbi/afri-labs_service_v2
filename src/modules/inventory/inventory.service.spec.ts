@@ -151,7 +151,11 @@ async function buildService(mocks: Mocks): Promise<InventoryService> {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       InventoryService,
-        { provide: getModelToken('AccountingPeriod'), useValue: { findOne: async () => null } },      {
+      {
+        provide: getModelToken("AccountingPeriod"),
+        useValue: { findOne: async () => null },
+      },
+      {
         provide: getModelToken(StockMovement.name),
         useValue: mocks.stockMovementModel,
       },
@@ -368,7 +372,11 @@ describe("StockMovement append-only enforcement (Requirement 19.3 / Property 23)
       controllers: [InventoryController],
       providers: [
         InventoryService,
-        { provide: getModelToken('AccountingPeriod'), useValue: { findOne: async () => null } },        {
+        {
+          provide: getModelToken("AccountingPeriod"),
+          useValue: { findOne: async () => null },
+        },
+        {
           provide: getModelToken(StockMovement.name),
           useValue: mocks.stockMovementModel,
         },
@@ -410,10 +418,15 @@ describe("StockMovement append-only enforcement (Requirement 19.3 / Property 23)
   });
 
   it("controller delegates receive to the service with route-param storeId", async () => {
+    // Use a super_admin context so the scope check passes for any storeId
     const routeStoreId = new Types.ObjectId().toHexString();
     const dto = makeDto();
+    const adminCtx: ScopeContext = {
+      ...makeScopeContext(),
+      roles: ["super_admin"],
+    };
 
-    await controller.receiveStock(routeStoreId, dto, makeScopeContext());
+    await controller.receiveStock(routeStoreId, dto, adminCtx);
 
     expect(dto.storeId).toBe(routeStoreId);
     expect(mocks.stockMovementModel.create).toHaveBeenCalledTimes(1);

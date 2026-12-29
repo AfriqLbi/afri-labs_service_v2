@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import {
@@ -61,6 +65,18 @@ export class InventoryService {
     dto: ReceiveStockDto,
     ctx: ScopeContext,
   ): Promise<ReceiveStockResult> {
+    // Scope check: non-super_admin callers may only receive stock for stores
+    // within their storeIds claim.
+    if (
+      !ctx.roles.includes("super_admin") &&
+      !ctx.storeIds.includes(dto.storeId)
+    ) {
+      throw new ForbiddenException({
+        code: "SCOPE_VIOLATION",
+        message: `Store ${dto.storeId} is outside your assigned scope`,
+      });
+    }
+
     // Transactions require a session from the shared connection (replica set)
     const session = await this.stockLevelModel.db.startSession();
 

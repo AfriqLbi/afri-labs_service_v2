@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import {
@@ -8,6 +12,7 @@ import {
 import { CreatePriceDto } from "./dto/create-price.dto";
 import { AuditService } from "../../core/audit/audit.service";
 import { ScopeContext } from "../../shared/types/scope-context.types";
+import { ErrorCode } from "../../shared/types/error-codes";
 import {
   StockLevel,
   StockLevelDocument,
@@ -45,6 +50,18 @@ export class PricingService {
     dto: CreatePriceDto,
     ctx: ScopeContext,
   ): Promise<CreatePriceResult> {
+    // Scope check: non-super_admin callers may only set prices for stores
+    // within their own storeIds claim.
+    if (
+      !ctx.roles.includes("super_admin") &&
+      !ctx.storeIds.includes(dto.storeId)
+    ) {
+      throw new ForbiddenException({
+        code: ErrorCode.SCOPE_VIOLATION,
+        message: `Store ${dto.storeId} is outside your assigned scope`,
+      });
+    }
+
     const priceDoc = await this.priceModel.create({
       storeId: new Types.ObjectId(dto.storeId),
       countryId: null, // countryId is derived at order time; not required on price creation
@@ -101,12 +118,20 @@ export class PricingService {
 
   /**
    * Return the full price history for a (storeId, variantId) pair,
-   * most recent first.
+   * most recent first. Non-super_admin callers may only read price history
+   * for stores within their storeIds scope.
    */
   async listPriceHistory(
     storeId: string,
     variantId: string,
+    ctx: ScopeContext,
   ): Promise<StockItemPriceDocument[]> {
+    if (!ctx.roles.includes("super_admin") && !ctx.storeIds.includes(storeId)) {
+      throw new ForbiddenException({
+        code: ErrorCode.SCOPE_VIOLATION,
+        message: `Store ${storeId} is outside your assigned scope`,
+      });
+    }
     return this.priceModel
       .find({
         storeId: new Types.ObjectId(storeId),

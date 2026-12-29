@@ -55,29 +55,57 @@ export class LookbooksController {
 
   @Get()
   @Public()
-  @ApiOperation({ summary: "List lookbooks (public — defaults to published)" })
+  @ApiOperation({ summary: "List lookbooks (public — published only)" })
   @ApiOkResponse({ description: "List of lookbooks" })
-  @ApiQuery({ name: "countryId", required: false, description: "Filter by country ObjectId" })
+  @ApiQuery({ name: "countryId", required: false })
+  @ApiQuery({ name: "limit", required: false, type: Number })
+  @ApiQuery({ name: "skip", required: false, type: Number })
+  findAll(
+    @Query("countryId") countryId?: string,
+    @Query("limit") limit?: string,
+    @Query("skip") skip?: string,
+  ) {
+    return this.lookbooksService.findAll(
+      {
+        countryId,
+        status: "published",
+        limit: limit ? Math.min(parseInt(limit, 10), 100) : 20,
+        skip: skip ? Math.max(parseInt(skip, 10), 0) : 0,
+      },
+      undefined, // no ctx → public branch
+    );
+  }
+
+  @Get("admin/list")
+  @Roles("super_admin", "country_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({
+    summary: "Admin: list all lookbooks scoped to caller's countries",
+  })
+  @ApiQuery({ name: "countryId", required: false })
   @ApiQuery({
     name: "status",
     required: false,
     enum: ["draft", "published", "archived"],
-    description: "Filter by status (default: published)",
   })
-  @ApiQuery({ name: "limit", required: false, type: Number, description: "Max results (default 20)" })
-  @ApiQuery({ name: "skip", required: false, type: Number, description: "Offset (default 0)" })
-  findAll(
+  @ApiQuery({ name: "limit", required: false, type: Number })
+  @ApiQuery({ name: "skip", required: false, type: Number })
+  findAllAdmin(
+    @CurrentUser() ctx: ScopeContext,
     @Query("countryId") countryId?: string,
     @Query("status") status?: string,
     @Query("limit") limit?: string,
     @Query("skip") skip?: string,
   ) {
-    return this.lookbooksService.findAll({
-      countryId,
-      status,
-      limit: limit ? Math.min(parseInt(limit, 10), 100) : 20,
-      skip: skip ? Math.max(parseInt(skip, 10), 0) : 0,
-    });
+    return this.lookbooksService.findAll(
+      {
+        countryId,
+        status,
+        limit: limit ? Math.min(parseInt(limit, 10), 100) : 20,
+        skip: skip ? Math.max(parseInt(skip, 10), 0) : 0,
+      },
+      ctx,
+    );
   }
 
   @Get(":id")
