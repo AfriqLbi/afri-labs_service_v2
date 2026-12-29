@@ -86,7 +86,6 @@ export class GeoCurrencyController {
 /** Admin currency configuration (v1 /admin/currency-config shape). */
 @ApiTags("Admin — Currency Config")
 @Controller("admin/currency-config")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AdminCurrencyConfigController {
   constructor(private readonly service: GeoCurrencyService) {}
 

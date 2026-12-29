@@ -23,7 +23,6 @@ import { Public } from "../../shared/decorators/public.decorator";
  * Validates: Requirements 31.1, 31.2, 31.3
  */
 @Controller("payments")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class PaymentsStatusController {
   constructor(private readonly paymentsService: PaymentsService) {}
 

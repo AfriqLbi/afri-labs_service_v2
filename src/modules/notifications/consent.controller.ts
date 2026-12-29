@@ -43,7 +43,6 @@ export interface ConsentResponse {
  * Validates: Requirements 36.4, 36.5
  */
 @Controller("notifications")
-@UseGuards(JwtAuthGuard, ScopeGuard)
 export class ConsentController {
   constructor(
     @InjectModel(ConsentRecord.name)

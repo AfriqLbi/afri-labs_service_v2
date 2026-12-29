@@ -65,7 +65,6 @@ void Status;
  */
 @ApiTags("Auth & Users")
 @Controller()
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AuthController {
   constructor(
     private readonly authService: AuthService,

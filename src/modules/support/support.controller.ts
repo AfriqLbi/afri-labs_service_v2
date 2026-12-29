@@ -52,7 +52,6 @@ const SUBMIT_ROLES: UserRole[] = [...STAFF_ROLES, "customer"];
  * Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7
  */
 @Controller("support-tickets")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class SupportController {
   constructor(private readonly supportService: SupportService) {}
 

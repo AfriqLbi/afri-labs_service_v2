@@ -69,7 +69,6 @@ const MANAGER_ROLES: UserRole[] = [
  * Requirements: 5.1, 5.4, 5.5, 5.6, 5.7
  */
 @Controller("production-jobs")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class ProductionController {
   constructor(private readonly productionService: ProductionService) {}
 

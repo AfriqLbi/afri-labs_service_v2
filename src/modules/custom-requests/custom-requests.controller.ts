@@ -75,7 +75,6 @@ const MANAGER_ROLES: UserRole[] = [
  * Requirements: 3.1, 3.5, 4.4, 4.7
  */
 @Controller("custom-requests")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class CustomRequestsController {
   constructor(
     private readonly customRequestsService: CustomRequestsService,

@@ -87,7 +87,6 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
  */
 @ApiTags("Orders")
 @Controller("orders")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
@@ -260,7 +259,6 @@ export class OrdersController {
 @ApiTags("Admin — Orders")
 @ApiBearerAuth("access-token")
 @Controller("admin/orders")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AdminOrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 

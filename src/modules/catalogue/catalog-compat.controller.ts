@@ -114,7 +114,6 @@ export class CatalogCompatController {
 @ApiTags("Admin — Catalog")
 @ApiBearerAuth("access-token")
 @Controller()
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AdminCatalogCompatController {
   constructor(private readonly compat: CatalogCompatService) {}
 
@@ -247,7 +246,6 @@ export class AdminCatalogCompatController {
 @ApiTags("Admin — Inventory")
 @ApiBearerAuth("access-token")
 @Controller("admin/inventory")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AdminInventoryCompatController {
   constructor(
     private readonly compat: CatalogCompatService,
