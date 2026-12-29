@@ -92,7 +92,6 @@ describe("OrdersController (Task 21.4)", () => {
 
     controller = new OrdersController(
       ordersService as unknown as OrdersService,
-      {} as unknown as import("../payments/payment-router.service").PaymentRouter,
     );
   });
 

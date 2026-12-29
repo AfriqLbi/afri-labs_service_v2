@@ -39,7 +39,6 @@ import {
   OrderReadAccessGuard,
   OrderWriteAccessGuard,
 } from "./guards/orders-access.guard";
-import { PaymentRouter } from "../payments/payment-router.service";
 
 type OrderRouteRequest = Request & {
   guestUser?: GuestUser;
@@ -90,10 +89,7 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
 @Controller("orders")
 @UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class OrdersController {
-  constructor(
-    private readonly ordersService: OrdersService,
-    private readonly paymentRouter: PaymentRouter,
-  ) {}
+  constructor(private readonly ordersService: OrdersService) {}
 
   /**
    * GET /api/v1/orders — list orders for the authenticated caller.
@@ -242,8 +238,6 @@ export class OrdersController {
     return toPlainOrder(order);
   }
 
-  // ─── V1 compatibility routes ───────────────────────────────────────────────
-
   /**
    * GET /api/v1/orders/reference/:ref — look up an order by orderNumber.
    *
@@ -258,29 +252,6 @@ export class OrdersController {
   ): Promise<Record<string, unknown>> {
     const order = await this.ordersService.findByReference(ref);
     return toPlainOrder(order);
-  }
-
-  /**
-   * POST /api/v1/orders/:id/pay — create a hosted checkout URL for an order.
-   *
-   * Public (guests with order ID can request a checkout URL). Payment
-   * confirmation still happens exclusively via gateway webhooks.
-   */
-  @Post(":id/pay")
-  @Public()
-  @UseGuards(OptionalOrderAuthGuard)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: "Get a hosted payment URL for an existing order" })
-  @ApiCreatedResponse({ description: "Hosted checkout URL" })
-  async payOrder(
-    @Param("id") id: string,
-    @Body() body: { provider?: string },
-  ): Promise<Record<string, unknown>> {
-    const result = await this.paymentRouter.initializeForOrder(
-      id,
-      body.provider as "paystack" | "flutterwave" | "stripe" | undefined,
-    );
-    return result as Record<string, unknown>;
   }
 }
 

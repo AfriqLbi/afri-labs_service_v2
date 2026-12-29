@@ -34,7 +34,6 @@ import {
 import { PricingModule } from "../pricing/pricing.module";
 import { InventoryModule } from "../inventory/inventory.module";
 import { AuthModule } from "../auth/auth.module";
-import { PaymentsModule } from "../payments/payments.module";
 
 /**
  * OrdersModule
@@ -91,9 +90,6 @@ import { PaymentsModule } from "../payments/payments.module";
     AuthModule,
     // DeliveryModule is imported for AddressValidatorService (optional inject)
     DeliveryModule,
-    // PaymentsModule is imported so PaymentRouter is available for
-    // OrdersController.payOrder() (v1 compat POST /orders/:id/pay)
-    PaymentsModule,
   ],
   providers: [
     OrderNumberService,
