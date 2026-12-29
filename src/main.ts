@@ -33,7 +33,7 @@ async function bootstrap() {
   // Health probes stay unprefixed so Render / uptime monitors hit /health
   // and /health/ready directly; every business route keeps /api/v1.
   app.setGlobalPrefix("api/v1", {
-    exclude: ["health", "health/ready"],
+    exclude: ["health", "health/ready", "docs", "docs/(.*)"],
   });
 
   // Cross-origin cookies for the storefront (see corsOrigins above).
@@ -55,20 +55,55 @@ async function bootstrap() {
 
   // ── Swagger / OpenAPI ──────────────────────────────────────────────────
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("Labi API")
+    .setTitle("Labi Africa API")
     .setDescription(
-      "Labi backend-v2 REST API — all endpoints, auth, and models.",
+      [
+        "## Labi Africa backend-v2 REST API",
+        "",
+        "### Authentication",
+        "Most endpoints require a Bearer JWT obtained from `POST /api/v1/auth/login`.",
+        "Click **Authorize** and paste your access token to unlock protected routes.",
+        "",
+        "### Currency amounts",
+        "All monetary values (prices, fees, totals) are **integers in minor currency units** ",
+        "(kobo for NGN, cents for USD/GBP, pesewas for GHS, etc.).",
+        "Divide by 100 to display to customers.",
+        "",
+        "### Multi-country / multi-store",
+        "Every resource that belongs to a store is scoped by `storeId`. Staff roles are ",
+        "limited to their assigned stores; `super_admin` bypasses scope checks.",
+      ].join("\n"),
     )
     .setVersion("2.0")
     .addBearerAuth(
-      { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        description:
+          "Paste the access token returned by POST /api/v1/auth/login",
+      },
       "access-token",
     )
-    .addServer("/")
+    .addServer("https://labi-api.onrender.com", "Production")
+    .addServer("http://localhost:3000", "Local development")
+    .setContact(
+      "Labi Africa",
+      "https://labiafrica.com",
+      "engineering@labiafrica.com",
+    )
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup("docs", app, document, {
-    swaggerOptions: { persistAuthorization: true },
+    swaggerOptions: {
+      persistAuthorization: true,
+      tagsSorter: "alpha",
+      operationsSorter: "alpha",
+      docExpansion: "none",
+      filter: true,
+      displayRequestDuration: true,
+    },
+    customSiteTitle: "Labi Africa API Docs",
   });
 
   // Flush pino buffers and close Mongo/Redis connections on SIGTERM/SIGINT so
