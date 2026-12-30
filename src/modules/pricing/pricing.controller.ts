@@ -20,6 +20,7 @@ import { ScopeContext } from "../../shared/types/scope-context.types";
 import { RolesGuard } from "../auth/guards/roles.guard";
 
 @Controller("stores/:storeId/prices")
+@UseGuards(RolesGuard)
 export class PricingController {
   constructor(private readonly pricingService: PricingService) {}
 

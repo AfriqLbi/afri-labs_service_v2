@@ -19,6 +19,7 @@ import { AnalyticsService } from "./analytics.service";
 @ApiTags("Admin — Analytics")
 @ApiBearerAuth("access-token")
 @Controller("admin/analytics")
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 

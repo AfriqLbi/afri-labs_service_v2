@@ -37,6 +37,7 @@ import { ScopeGuard } from '../../core/scope/scope.guard';
  * Validates: Requirements 33.1, 33.2, 33.3, 33.4
  */
 @Controller('payments')
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class PaymentsRefundController {
   constructor(private readonly paymentsService: PaymentsService) {}
 

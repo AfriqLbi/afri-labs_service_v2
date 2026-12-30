@@ -30,7 +30,10 @@ import { OptionalOrderAuthGuard } from "../orders/guards/orders-access.guard";
 
 function toPlainOrder(order: unknown): Record<string, unknown> {
   const doc = order as { toObject?: () => Record<string, unknown> };
-  const obj = typeof doc?.toObject === "function" ? doc.toObject() : ({ ...(order as Record<string, unknown>) });
+  const obj =
+    typeof doc?.toObject === "function"
+      ? doc.toObject()
+      : { ...(order as Record<string, unknown>) };
   delete obj["guestTokenHash"];
   return obj;
 }
@@ -51,6 +54,7 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
  */
 @ApiTags("Cart")
 @Controller("cart")
+@UseGuards(JwtAuthGuard, ScopeGuard)
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 
@@ -65,10 +69,7 @@ export class CartController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Add item to cart" })
   @ApiOkResponse({ description: "Updated cart" })
-  addItem(
-    @Body() dto: AddToCartDto,
-    @CurrentUser() ctx: ScopeContext | null,
-  ) {
+  addItem(@Body() dto: AddToCartDto, @CurrentUser() ctx: ScopeContext | null) {
     const customerId = ctx?.roles.includes("customer") ? ctx.userId : null;
     return this.cartService.addItem(dto, customerId);
   }
@@ -83,8 +84,16 @@ export class CartController {
   @ApiOperation({ summary: "Get cart contents" })
   @ApiOkResponse({ description: "Cart document" })
   @ApiQuery({ name: "storeId", required: true, description: "Store ObjectId" })
-  @ApiQuery({ name: "countryId", required: true, description: "Country ObjectId" })
-  @ApiQuery({ name: "sessionId", required: false, description: "Guest session UUID" })
+  @ApiQuery({
+    name: "countryId",
+    required: true,
+    description: "Country ObjectId",
+  })
+  @ApiQuery({
+    name: "sessionId",
+    required: false,
+    description: "Guest session UUID",
+  })
   getCart(
     @Query("storeId") storeId: string,
     @Query("countryId") countryId: string,
@@ -92,7 +101,12 @@ export class CartController {
     @Query("sessionId") sessionId?: string,
   ) {
     const customerId = ctx?.roles.includes("customer") ? ctx.userId : null;
-    return this.cartService.getCart(storeId, countryId, customerId, sessionId ?? null);
+    return this.cartService.getCart(
+      storeId,
+      countryId,
+      customerId,
+      sessionId ?? null,
+    );
   }
 
   /**
@@ -112,7 +126,12 @@ export class CartController {
     @Query("sessionId") sessionId?: string,
   ) {
     const customerId = ctx?.roles.includes("customer") ? ctx.userId : null;
-    return this.cartService.removeItem(storeId, variantId, customerId, sessionId ?? null);
+    return this.cartService.removeItem(
+      storeId,
+      variantId,
+      customerId,
+      sessionId ?? null,
+    );
   }
 
   /**
@@ -129,7 +148,12 @@ export class CartController {
     @CurrentUser() ctx: ScopeContext | null,
   ) {
     const customerId = ctx?.roles.includes("customer") ? ctx.userId : null;
-    return this.cartService.applyCoupon(body.storeId, body.code, customerId, body.sessionId ?? null);
+    return this.cartService.applyCoupon(
+      body.storeId,
+      body.code,
+      customerId,
+      body.sessionId ?? null,
+    );
   }
 
   /**
@@ -148,7 +172,12 @@ export class CartController {
     @Query("sessionId") sessionId?: string,
   ) {
     const customerId = ctx?.roles.includes("customer") ? ctx.userId : null;
-    return this.cartService.applyCoupon(storeId, "", customerId, sessionId ?? null);
+    return this.cartService.applyCoupon(
+      storeId,
+      "",
+      customerId,
+      sessionId ?? null,
+    );
   }
 
   /**
@@ -158,12 +187,18 @@ export class CartController {
   @Post("merge")
   @ApiBearerAuth("access-token")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Merge guest cart into customer cart after sign-in" })
+  @ApiOperation({
+    summary: "Merge guest cart into customer cart after sign-in",
+  })
   mergeCart(
     @Body() body: { storeId: string; sessionId: string },
     @CurrentUser() ctx: ScopeContext,
   ) {
-    return this.cartService.mergeCarts(body.storeId, body.sessionId, ctx.userId);
+    return this.cartService.mergeCarts(
+      body.storeId,
+      body.sessionId,
+      ctx.userId,
+    );
   }
 
   /**

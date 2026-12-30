@@ -25,6 +25,7 @@ import { RolesGuard } from "../auth/guards/roles.guard";
  * Property 23). Reservation endpoints (Tasks 18.x) will be added later.
  */
 @Controller("stores/:storeId/stock-movements")
+@UseGuards(RolesGuard)
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 

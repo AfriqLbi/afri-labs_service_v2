@@ -54,7 +54,7 @@ const STAFF_ROLES: UserRole[] = [
  * Requirements: 8.1, 8.6, 8.7
  */
 @Controller("pos")
-@UseGuards(FeatureFlagGuard)
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard, FeatureFlagGuard)
 export class PosController {
   constructor(private readonly posService: PosService) {}
 

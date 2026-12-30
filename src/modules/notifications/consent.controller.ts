@@ -11,6 +11,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
 import { ScopeGuard } from "../../core/scope/scope.guard";
 import { CurrentUser } from "../../core/scope/current-user.decorator";
 import { ScopeContext } from "../../shared/types/scope-context.types";
@@ -43,6 +44,7 @@ export interface ConsentResponse {
  * Validates: Requirements 36.4, 36.5
  */
 @Controller("notifications")
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class ConsentController {
   constructor(
     @InjectModel(ConsentRecord.name)
@@ -125,10 +127,7 @@ export class ConsentController {
    * Throws HTTP 404 if the user record is not found.
    */
   private async resolveEmail(userId: string): Promise<string> {
-    const user = await this.userModel
-      .findById(userId)
-      .select("email")
-      .exec();
+    const user = await this.userModel.findById(userId).select("email").exec();
 
     if (!user) {
       throw new NotFoundException({

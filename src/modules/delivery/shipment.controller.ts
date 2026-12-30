@@ -49,6 +49,7 @@ const STAFF_ROLES: UserRole[] = [
  * Requirements: 7.1, 7.2, 7.3, 7.4, 7.5
  */
 @Controller("shipments")
+@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
 export class ShipmentController {
   constructor(private readonly shipmentService: ShipmentService) {}
 
