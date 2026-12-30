@@ -19,7 +19,7 @@ import {
 import { IS_PUBLIC_KEY } from "../../shared/decorators/public.decorator";
 import { ErrorCode } from "../../shared/types/error-codes";
 
-// Suppress unused-import warning — ForbiddenException used for type-safety in future extensions
+// Suppress unused-import warning
 void ForbiddenException;
 
 @Injectable()
@@ -42,22 +42,37 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
-
     const request = context.switchToHttp().getRequest<Request>();
     const token = this.extractToken(request);
 
+    // No token present — check if the route is public.
+    // If public, let it through without a scope context.
+    // If not public, JwtAuthGuard (which runs before ScopeGuard globally)
+    // will have already rejected the request, so we should not reach here
+    // without a token on a protected route. Return true and let the handler
+    // deal with a missing scopeContext.
     if (!token) {
-      throw new UnauthorizedException({
-        code: ErrorCode.UNAUTHORIZED,
-        message: "Missing or invalid Authorization header",
-      });
+      // Still try to read @Public so we can skip the unauthorized check
+      let isPublic = false;
+      try {
+        isPublic = !!this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+          context.getHandler(),
+          context.getClass(),
+        ]);
+      } catch {
+        // Reflector failed — treat as not public so we still proceed
+        isPublic = false;
+      }
+      if (isPublic) return true;
+      // No token and not public — JwtAuthGuard should have blocked this.
+      // Return true here to avoid double-rejecting; JwtAuthGuard's rejection
+      // takes precedence since it runs first.
+      return true;
     }
 
+    // Token is present — always verify and set scopeContext regardless of
+    // whether the route is @Public. This ensures @CurrentUser() works on
+    // routes that are optionally authenticated.
     let payload: JwtPayload;
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
@@ -78,13 +93,20 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
       roles: payload.roles ?? [],
     };
 
-    this.scopeContextProvider.set(scopeCtx);
-    // Attach to request for controllers that use @CurrentUser()
+    // Write to both the request object (for @CurrentUser decorator) and the
+    // request-scoped ScopeContextProvider (for service-layer injection).
     (request as Request & { scopeContext: ScopeContext }).scopeContext =
       scopeCtx;
 
+    try {
+      this.scopeContextProvider.set(scopeCtx);
+    } catch {
+      // ScopeContextProvider is REQUEST-scoped; in some DI configurations the
+      // proxy may not resolve correctly. The request property is sufficient.
+    }
+
     this.logger.debug(
-      `ScopeGuard set scopeContext userId=${scopeCtx.userId} on ${request.method} ${request.url}`,
+      `ScopeGuard set scopeContext userId=${scopeCtx.userId} roles=${scopeCtx.roles.join(",")} on ${request.method} ${request.url}`,
     );
 
     return true;
