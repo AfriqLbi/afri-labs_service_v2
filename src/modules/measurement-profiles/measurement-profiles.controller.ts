@@ -52,7 +52,7 @@ const STAFF_ROLES: UserRole[] = [
  */
 @ApiTags("Measurement Profiles")
 @Controller()
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class MeasurementProfilesController {
   constructor(private readonly profilesService: MeasurementProfilesService) {}
 

@@ -31,7 +31,7 @@ import { AnalyticsService } from "../analytics/analytics.service";
 /** Public storefront catalog — v1 URL shapes. */
 @ApiTags("Catalog")
 @Controller("catalog")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class CatalogCompatController {
   constructor(private readonly compat: CatalogCompatService) {}
 
@@ -115,7 +115,7 @@ export class CatalogCompatController {
 @ApiTags("Admin — Catalog")
 @ApiBearerAuth("access-token")
 @Controller()
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class AdminCatalogCompatController {
   constructor(private readonly compat: CatalogCompatService) {}
 
@@ -248,7 +248,7 @@ export class AdminCatalogCompatController {
 @ApiTags("Admin — Inventory")
 @ApiBearerAuth("access-token")
 @Controller("admin/inventory")
-@UseGuards(JwtAuthGuard, ScopeGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class AdminInventoryCompatController {
   constructor(
     private readonly compat: CatalogCompatService,
