@@ -1,5 +1,5 @@
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
-import { APP_GUARD, Reflector } from "@nestjs/core";
+import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
 import { EventEmitterModule } from "@nestjs/event-emitter";
@@ -105,10 +105,14 @@ import { AnalyticsModule } from "./modules/analytics/analytics.module";
    * Routes with no @Roles() decorator pass the RolesGuard automatically.
    */
   providers: [
-    Reflector,
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: ScopeGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    // Guards registered as global APP_GUARD.
+    // useExisting points to the DI-managed instances already provided and
+    // exported by their respective modules (ScopeModule, AuthModule) so that
+    // all constructor dependencies (Reflector, JwtService, ScopeContextProvider,
+    // ConfigService) are resolved in the correct module injector context.
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useExisting: ScopeGuard },
+    { provide: APP_GUARD, useExisting: RolesGuard },
   ],
 })
 export class AppModule implements NestModule {
