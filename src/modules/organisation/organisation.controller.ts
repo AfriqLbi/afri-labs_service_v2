@@ -145,10 +145,12 @@ export class OrganisationController {
     @Body() dto: CreateCountryDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
-    const companyId =
-      dto.companyId ??
-      companyHeader ??
-      (ctx.companyId && ctx.companyId !== "global" ? ctx.companyId : undefined);
+    const companyId = [dto.companyId, companyHeader, ctx.companyId].find(
+      (candidate): candidate is string =>
+        typeof candidate === "string" &&
+        candidate.trim().length > 0 &&
+        candidate !== "global",
+    );
     if (!companyId) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
@@ -209,10 +211,12 @@ export class OrganisationController {
     @Body() dto: CreateStoreDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
-    const companyId =
-      dto.companyId ??
-      companyHeader ??
-      (ctx.companyId && ctx.companyId !== "global" ? ctx.companyId : undefined);
+    const companyId = [dto.companyId, companyHeader, ctx.companyId].find(
+      (candidate): candidate is string =>
+        typeof candidate === "string" &&
+        candidate.trim().length > 0 &&
+        candidate !== "global",
+    );
     if (!companyId) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
