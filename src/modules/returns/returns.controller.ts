@@ -61,7 +61,6 @@ const SUBMIT_ROLES: UserRole[] = [...STAFF_ROLES, "customer"];
  * Requirements: 9.1, 9.3, 9.4, 9.5, 9.8
  */
 @Controller("returns")
-@UseGuards(JwtAuthGuard, RolesGuard)
 export class ReturnsController {
   constructor(private readonly returnsService: ReturnsService) {}
 

@@ -54,7 +54,6 @@ function toPlainOrder(order: unknown): Record<string, unknown> {
  */
 @ApiTags("Cart")
 @Controller("cart")
-@UseGuards(JwtAuthGuard)
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 

@@ -57,12 +57,18 @@ export class OrganisationController {
       "Company ObjectId fallback when the X-Company-Id header is absent",
   })
   async getSelectorCountries(
-    @Headers("x-company-id") companyIdHeader: string,
+    @Headers("x-company-id") companyIdHeader: string | undefined,
     @Query("companyId") companyIdQuery: string | undefined,
     @Req() req: GeoRequest,
   ) {
-    const companyId = companyIdHeader ?? companyIdQuery ?? "";
-    const countries = await this.service.getSelectorData(companyId);
+    const companyId = (companyIdHeader ?? companyIdQuery ?? "").trim();
+
+    // If no companyId is provided, return all active countries across all
+    // companies — the storefront reads this on boot before it knows its company.
+    const countries = companyId
+      ? await this.service.getSelectorData(companyId)
+      : await this.service.getAllSelectorData();
+
     return {
       countries,
       suggestedCountryIso: req.detectedCountryIso ?? null,

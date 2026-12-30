@@ -373,6 +373,70 @@ export class OrganisationService {
     return result;
   }
 
+  /**
+   * Returns selector data for ALL active companies — used when no companyId
+   * header is provided (storefront boot before company context is known).
+   */
+  async getAllSelectorData(): Promise<SelectorCountry[]> {
+    const cacheKey = `selector:all`;
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached !== null) return JSON.parse(cached) as SelectorCountry[];
+    } catch {
+      /* fall through */
+    }
+
+    const countries = await this.countryModel
+      .find({ status: "active" })
+      .lean()
+      .exec();
+
+    const countryIds = countries.map((c) => c._id);
+    const stores = await this.storeModel
+      .find({ countryId: { $in: countryIds }, status: "active" })
+      .lean()
+      .exec();
+
+    const storesByCountry = new Map<string, SelectorStore[]>();
+    for (const store of stores) {
+      const key = String(store.countryId);
+      const list = storesByCountry.get(key) ?? [];
+      list.push({
+        id: String(store._id),
+        name: store.name,
+        code: store.code,
+        type: store.type,
+        address: (store.address ?? {}) as Record<string, unknown>,
+      });
+      storesByCountry.set(key, list);
+    }
+
+    const result: SelectorCountry[] = countries.map((country) => ({
+      id: String(country._id),
+      name: country.name,
+      isoCode: country.isoCode,
+      currency: country.currency,
+      language: country.language,
+      timeZone: country.timeZone,
+      featureFlags:
+        (country as unknown as { featureFlags: FeatureFlags }).featureFlags ??
+        ({} as FeatureFlags),
+      stores: storesByCountry.get(String(country._id)) ?? [],
+    }));
+
+    try {
+      await this.redis.setex(
+        cacheKey,
+        SELECTOR_CACHE_TTL_SECONDS,
+        JSON.stringify(result),
+      );
+    } catch {
+      /* non-fatal */
+    }
+
+    return result;
+  }
+
   async listStores(
     countryId: string,
     ctx: ScopeContext,
