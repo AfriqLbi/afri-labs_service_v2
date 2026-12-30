@@ -159,7 +159,14 @@ export class AuthController {
   @ApiBearerAuth("access-token")
   @ApiOperation({ summary: "Get own profile" })
   @ApiOkResponse({ description: "Profile data" })
-  getProfile(@CurrentUser() ctx: ScopeContext) {
+  getProfile(@CurrentUser() ctx: ScopeContext | null) {
+    if (!ctx) {
+      throw new UnauthorizedException({
+        code: "UNAUTHORIZED",
+        message:
+          "No authentication context — ensure Authorization: Bearer <token> header is present",
+      });
+    }
     return this.authService.getProfile(ctx.userId);
   }
 

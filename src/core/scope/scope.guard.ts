@@ -83,6 +83,10 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
     (request as Request & { scopeContext: ScopeContext }).scopeContext =
       scopeCtx;
 
+    this.logger.debug(
+      `ScopeGuard set scopeContext userId=${scopeCtx.userId} on ${request.method} ${request.url}`,
+    );
+
     return true;
   }
 
