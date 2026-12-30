@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   MethodNotAllowedException,
+  BadRequestException,
 } from "@nestjs/common";
 import { Request } from "express";
 import {
@@ -140,9 +141,24 @@ export class OrganisationController {
   @ApiOperation({ summary: "Create a country" })
   @ApiCreatedResponse({ description: "Country created" })
   createCountry(
+    @Headers("x-company-id") companyHeader: string | undefined,
     @Body() dto: CreateCountryDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
+    const companyId =
+      dto.companyId ??
+      companyHeader ??
+      (ctx.companyId && ctx.companyId !== "global" ? ctx.companyId : undefined);
+    if (!companyId) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message:
+          "companyId is required — send it in the body or the X-Company-Id header",
+      });
+    }
+    dto.companyId = companyId;
+    dto.minorUnit = dto.minorUnit ?? 100;
+    dto.returnWindowDays = dto.returnWindowDays ?? 14;
     return this.service.createCountry(dto, ctx.userId);
   }
 
@@ -188,7 +204,32 @@ export class OrganisationController {
   @ApiBearerAuth("access-token")
   @ApiOperation({ summary: "Create a store" })
   @ApiCreatedResponse({ description: "Store created" })
-  createStore(@Body() dto: CreateStoreDto, @CurrentUser() ctx: ScopeContext) {
+  createStore(
+    @Headers("x-company-id") companyHeader: string | undefined,
+    @Body() dto: CreateStoreDto,
+    @CurrentUser() ctx: ScopeContext,
+  ) {
+    const companyId =
+      dto.companyId ??
+      companyHeader ??
+      (ctx.companyId && ctx.companyId !== "global" ? ctx.companyId : undefined);
+    if (!companyId) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message:
+          "companyId is required — send it in the body or the X-Company-Id header",
+      });
+    }
+    dto.companyId = companyId;
+    dto.type = dto.type ?? "physical";
+    if (!dto.code) {
+      const derived = dto.name
+        .replace(/[^A-Za-z0-9]/g, "")
+        .toUpperCase()
+        .slice(0, 5)
+        .padEnd(3, "X");
+      dto.code = derived.length > 0 ? derived : "STRXX";
+    }
     return this.service.createStore(dto, ctx);
   }
 

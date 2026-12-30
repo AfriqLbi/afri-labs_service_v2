@@ -141,7 +141,7 @@ export class OrganisationService {
     try {
       const country = await this.countryModel.create({
         ...dto,
-        companyId: new Types.ObjectId(dto.companyId),
+        companyId: new Types.ObjectId(dto.companyId as string),
       });
       this.auditService.enqueue({
         entity: "Country",
@@ -226,8 +226,8 @@ export class OrganisationService {
       const store = await this.storeModel.create({
         ...dto,
         countryId: new Types.ObjectId(dto.countryId),
-        companyId: new Types.ObjectId(dto.companyId),
-        code: dto.code.toUpperCase(),
+        companyId: new Types.ObjectId(dto.companyId as string),
+        code: (dto.code ?? "").toUpperCase(),
       });
       this.auditService.enqueue({
         entity: "Store",
