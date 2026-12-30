@@ -9,7 +9,7 @@ import {
 import { InjectModel } from "@nestjs/mongoose";
 import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
-import { Model } from "mongoose";
+import { Model, Types } from "mongoose";
 import * as bcrypt from "bcrypt";
 import { v4 as uuidv4 } from "uuid";
 import { User, UserDocument, UserRole } from "./schemas/user.schema";
@@ -71,6 +71,7 @@ export class AuthService {
   async createAdminUser(
     dto: CreateAdminUserDto,
     actorId: string,
+    ctx?: ScopeContext,
   ): Promise<Omit<UserDocument, "passwordHash">> {
     const existing = await this.userModel
       .findOne({ email: dto.email.toLowerCase() })
@@ -82,13 +83,26 @@ export class AuthService {
       });
     }
 
+    // Auto-populate scopeId for company-scoped roles when the caller belongs
+    // to a specific company (prevents the new user from having scopeId: null
+    // which makes them invisible in the scoped listUsers query).
+    const companyId =
+      ctx?.companyId && ctx.companyId !== "global" ? ctx.companyId : undefined;
+
+    const roles = (dto.roles ?? []).map((r) => {
+      if (r.scopeType === "company" && !r.scopeId && companyId) {
+        return { ...r, scopeId: companyId };
+      }
+      return r;
+    });
+
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
     const user = await this.userModel.create({
       email: dto.email.toLowerCase(),
       passwordHash,
       firstName: dto.firstName,
       lastName: dto.lastName,
-      roles: dto.roles ?? [],
+      roles,
     });
 
     this.auditService.enqueue({
@@ -418,7 +432,10 @@ export class AuthService {
    * Update the authenticated user's firstName, lastName, or password.
    * Password change requires currentPassword to be supplied and correct.
    */
-  async updateProfile(userId: string, dto: UpdateProfileDto): Promise<UserDocument> {
+  async updateProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<UserDocument> {
     const user = await this.userModel
       .findById(userId)
       .select("+passwordHash")
@@ -437,14 +454,20 @@ export class AuthService {
           message: "currentPassword is required to change your password",
         });
       }
-      const valid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+      const valid = await bcrypt.compare(
+        dto.currentPassword,
+        user.passwordHash,
+      );
       if (!valid) {
         throw new UnauthorizedException({
           code: ErrorCode.UNAUTHORIZED,
           message: "Current password is incorrect",
         });
       }
-      updates["passwordHash"] = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+      updates["passwordHash"] = await bcrypt.hash(
+        dto.newPassword,
+        BCRYPT_ROUNDS,
+      );
     }
 
     if (Object.keys(updates).length === 0) return user;
@@ -467,9 +490,25 @@ export class AuthService {
   ): Promise<UserDocument[]> {
     const filter: Record<string, unknown> = {};
 
-    if (ctx.companyId && ctx.companyId !== "global") {
-      // company-scoped: only users whose company-role scopeId matches
-      filter["roles.scopeId"] = ctx.companyId;
+    // roles[].scopeId is schema-Mixed, so callers persist it inconsistently:
+    // seeded staff carry BSON ObjectIds while role-assignment writes plain
+    // strings. Match BOTH representations, and widen the span beyond company
+    // scope to the caller's country/store scopes so country/store-scoped
+    // staff are visible too. super_admin sees every user.
+    const isSuperAdmin = ctx.roles.includes("super_admin");
+    if (!isSuperAdmin && ctx.companyId && ctx.companyId !== "global") {
+      const spanIds = [
+        ctx.companyId,
+        ...ctx.countryIds,
+        ...ctx.storeIds,
+      ].filter((id) => Boolean(id));
+      const validObjectIds = spanIds.filter((id) => Types.ObjectId.isValid(id));
+      filter["roles.scopeId"] = {
+        $in: [
+          ...spanIds,
+          ...validObjectIds.map((id) => new Types.ObjectId(id)),
+        ],
+      };
     }
 
     if (opts.role) {
@@ -483,11 +522,7 @@ export class AuthService {
     const limit = Math.min(Math.max(1, opts.limit), 100);
     const skip = Math.max(0, opts.skip);
 
-    return this.userModel
-      .find(filter)
-      .skip(skip)
-      .limit(limit)
-      .exec();
+    return this.userModel.find(filter).skip(skip).limit(limit).exec();
   }
 
   /**
