@@ -45,6 +45,10 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
     const request = context.switchToHttp().getRequest<Request>();
     const token = this.extractToken(request);
 
+    this.logger.log(
+      `ScopeGuard.canActivate ${request.method} ${request.url} — token present: ${!!token}`,
+    );
+
     // No token present — check if the route is public.
     // If public, let it through without a scope context.
     // If not public, JwtAuthGuard (which runs before ScopeGuard globally)
@@ -105,7 +109,7 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
       // proxy may not resolve correctly. The request property is sufficient.
     }
 
-    this.logger.debug(
+    this.logger.log(
       `ScopeGuard set scopeContext userId=${scopeCtx.userId} roles=${scopeCtx.roles.join(",")} on ${request.method} ${request.url}`,
     );
 
@@ -114,7 +118,18 @@ export class ScopeGuard implements CanActivate, OnModuleInit {
 
   private extractToken(request: Request): string | null {
     const auth = request.headers["authorization"];
-    if (!auth || !auth.startsWith("Bearer ")) return null;
+    if (!auth) {
+      this.logger.warn(
+        `No authorization header on ${request.method} ${request.url} — present headers: ${Object.keys(request.headers).join(",")}`,
+      );
+      return null;
+    }
+    if (!auth.startsWith("Bearer ")) {
+      this.logger.warn(
+        `Authorization header not Bearer on ${request.method} ${request.url}: "${String(auth).slice(0, 20)}..."`,
+      );
+      return null;
+    }
     return auth.slice(7);
   }
 }
