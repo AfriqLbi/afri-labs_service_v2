@@ -3,12 +3,17 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
-} from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import { Request } from 'express';
-import { ROLES_KEY } from '../../../shared/decorators/roles.decorator';
-import { UserRole, ScopeContext } from '../../../shared/types/scope-context.types';
-import { ErrorCode } from '../../../shared/types/error-codes';
+  Logger,
+  OnModuleInit,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { Request } from "express";
+import { ROLES_KEY } from "../../../shared/decorators/roles.decorator";
+import {
+  UserRole,
+  ScopeContext,
+} from "../../../shared/types/scope-context.types";
+import { ErrorCode } from "../../../shared/types/error-codes";
 
 /**
  * RolesGuard enforces the @Roles() decorator.
@@ -20,8 +25,18 @@ import { ErrorCode } from '../../../shared/types/error-codes';
  * Routes without @Roles() metadata are not restricted by this guard.
  */
 @Injectable()
-export class RolesGuard implements CanActivate {
+export class RolesGuard implements CanActivate, OnModuleInit {
+  private readonly logger = new Logger(RolesGuard.name);
+
   constructor(private readonly reflector: Reflector) {}
+
+  onModuleInit() {
+    if (!this.reflector) {
+      this.logger.error("REFLECTOR IS UNDEFINED — DI failed for RolesGuard");
+    } else {
+      this.logger.log("RolesGuard initialized — reflector OK");
+    }
+  }
 
   canActivate(context: ExecutionContext): boolean {
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
@@ -42,18 +57,18 @@ export class RolesGuard implements CanActivate {
     if (!ctx) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
-        message: 'No authentication context found',
+        message: "No authentication context found",
       });
     }
 
     // super_admin bypasses all role restrictions
-    if (ctx.roles.includes('super_admin')) return true;
+    if (ctx.roles.includes("super_admin")) return true;
 
     const hasRole = requiredRoles.some((role) => ctx.roles.includes(role));
     if (!hasRole) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
-        message: `Requires one of roles: ${requiredRoles.join(', ')}`,
+        message: `Requires one of roles: ${requiredRoles.join(", ")}`,
       });
     }
 
