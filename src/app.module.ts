@@ -28,6 +28,7 @@ import { StockCountsModule } from "./modules/stock-counts/stock-counts.module";
 import { SuppliersModule } from "./modules/suppliers/suppliers.module";
 import { PurchaseOrdersModule } from "./modules/purchase-orders/purchase-orders.module";
 import { SalesEventsModule } from "./modules/sales-events/sales-events.module";
+import { CouponsModule } from "./modules/coupons/coupons.module";
 import { StoreCreditModule } from "./modules/store-credit/store-credit.module";
 import { GroupOrdersModule } from "./modules/group-orders/group-orders.module";
 import { ReconciliationModule } from "./modules/reconciliation/reconciliation.module";
@@ -80,6 +81,7 @@ import { AnalyticsModule } from "./modules/analytics/analytics.module";
     SuppliersModule,
     PurchaseOrdersModule,
     SalesEventsModule,
+    CouponsModule,
     StoreCreditModule,
     GroupOrdersModule,
     ReconciliationModule,

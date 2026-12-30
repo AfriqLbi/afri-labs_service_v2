@@ -8,18 +8,18 @@ import {
   Patch,
   Post,
   Query,
-} from '@nestjs/common';
+} from "@nestjs/common";
 
-import { CurrentUser } from '../../core/scope/current-user.decorator';
-import { Public } from '../../shared/decorators/public.decorator';
-import { Roles } from '../../shared/decorators/roles.decorator';
-import { ScopeContext } from '../../shared/types/scope-context.types';
-import { CalculateFeeDto } from './dto/calculate-fee.dto';
-import { CreateDeliveryMethodDto } from './dto/create-delivery-method.dto';
-import { CreateDeliveryZoneDto } from './dto/create-delivery-zone.dto';
-import { UpdateDeliveryMethodDto } from './dto/update-delivery-method.dto';
-import { UpdateDeliveryZoneDto } from './dto/update-delivery-zone.dto';
-import { DeliveryService } from './delivery.service';
+import { CurrentUser } from "../../core/scope/current-user.decorator";
+import { Public } from "../../shared/decorators/public.decorator";
+import { Roles } from "../../shared/decorators/roles.decorator";
+import { ScopeContext } from "../../shared/types/scope-context.types";
+import { CalculateFeeDto } from "./dto/calculate-fee.dto";
+import { CreateDeliveryMethodDto } from "./dto/create-delivery-method.dto";
+import { CreateDeliveryZoneDto } from "./dto/create-delivery-zone.dto";
+import { UpdateDeliveryMethodDto } from "./dto/update-delivery-method.dto";
+import { UpdateDeliveryZoneDto } from "./dto/update-delivery-zone.dto";
+import { DeliveryService } from "./delivery.service";
 
 /**
  * DeliveryController
@@ -41,7 +41,7 @@ import { DeliveryService } from './delivery.service';
  *
  * Requirements: 6.1, 6.2, 6.3, 6.6, 6.7
  */
-@Controller('delivery-methods')
+@Controller("delivery-methods")
 export class DeliveryController {
   constructor(private readonly deliveryService: DeliveryService) {}
 
@@ -56,7 +56,7 @@ export class DeliveryController {
    * Requirements: 6.1, 6.6
    */
   @Post()
-  @Roles('super_admin', 'country_manager')
+  @Roles("super_admin", "country_manager")
   createMethod(
     @Body() dto: CreateDeliveryMethodDto,
     @CurrentUser() ctx: ScopeContext,
@@ -74,8 +74,18 @@ export class DeliveryController {
    *
    * Requirements: 6.1
    */
+  /**
+   * GET /api/v1/delivery-methods?countryId=
+   *
+   * Public: the storefront checkout reads the available delivery methods
+   * before any customer session exists. Country-scoped staff reads use the
+   * same route with their bearer token.
+   *
+   * Requirements: 6.1
+   */
+  @Public()
   @Get()
-  listMethods(@Query('countryId') countryId: string) {
+  listMethods(@Query("countryId") countryId: string) {
     return this.deliveryService.findMethods(countryId);
   }
 
@@ -89,10 +99,10 @@ export class DeliveryController {
    *
    * Requirements: 6.1, 6.6
    */
-  @Patch(':id')
-  @Roles('super_admin', 'country_manager')
+  @Patch(":id")
+  @Roles("super_admin", "country_manager")
   updateMethod(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: UpdateDeliveryMethodDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
@@ -110,10 +120,10 @@ export class DeliveryController {
    *
    * Requirements: 6.2, 6.6
    */
-  @Post(':id/zones')
-  @Roles('super_admin', 'country_manager')
+  @Post(":id/zones")
+  @Roles("super_admin", "country_manager")
   createZone(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: CreateDeliveryZoneDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
@@ -132,10 +142,10 @@ export class DeliveryController {
    *
    * Requirements: 6.2, 6.6
    */
-  @Patch(':id/zones/:zoneId')
-  @Roles('super_admin', 'country_manager')
+  @Patch(":id/zones/:zoneId")
+  @Roles("super_admin", "country_manager")
   updateZone(
-    @Param('zoneId') zoneId: string,
+    @Param("zoneId") zoneId: string,
     @Body() dto: UpdateDeliveryZoneDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
@@ -157,13 +167,15 @@ export class DeliveryController {
    * Requirements: 6.3, 6.4, 6.5
    */
   @Public()
-  @Post(':id/calculate-fee')
-  calculateFee(
-    @Param('id') id: string,
-    @Body() dto: CalculateFeeDto,
-  ) {
+  @Post(":id/calculate-fee")
+  calculateFee(@Param("id") id: string, @Body() dto: CalculateFeeDto) {
     return this.deliveryService
-      .calculateFee(id, dto.deliveryAddress, dto.weightGrams, dto.orderValueMinorUnits)
+      .calculateFee(
+        id,
+        dto.deliveryAddress,
+        dto.weightGrams,
+        dto.orderValueMinorUnits,
+      )
       .then((feeMinorUnits) => ({ feeMinorUnits }));
   }
 
@@ -175,8 +187,8 @@ export class DeliveryController {
    * Delivery methods cannot be deleted (design.md Requirement 6.7).
    * Always returns HTTP 405 Method Not Allowed.
    */
-  @Delete(':id')
+  @Delete(":id")
   deleteMethod(): never {
-    throw new MethodNotAllowedException('Delivery methods cannot be deleted');
+    throw new MethodNotAllowedException("Delivery methods cannot be deleted");
   }
 }
