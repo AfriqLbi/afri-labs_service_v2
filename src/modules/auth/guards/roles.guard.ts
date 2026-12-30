@@ -47,11 +47,27 @@ export class RolesGuard implements CanActivate, OnModuleInit {
     // No @Roles() decorator — route is accessible to any authenticated caller
     if (!requiredRoles || requiredRoles.length === 0) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<Request & { scopeContext?: ScopeContext }>();
+    const request = context.switchToHttp().getRequest<
+      Request & {
+        scopeContext?: ScopeContext;
+        user?: { sub: string; roles?: string[] };
+      }
+    >();
 
-    const ctx = request.scopeContext;
+    // Prefer ScopeGuard's context; fall back to the Passport JWT payload
+    // attached by JwtAuthGuard so role checks work regardless of which guard
+    // populated the request first.
+    const ctx =
+      request.scopeContext ??
+      (request.user
+        ? {
+            userId: request.user.sub,
+            companyId: "",
+            countryIds: [],
+            storeIds: [],
+            roles: (request.user.roles ?? []) as UserRole[],
+          }
+        : undefined);
 
     // ScopeGuard should have populated scopeContext already
     if (!ctx) {
