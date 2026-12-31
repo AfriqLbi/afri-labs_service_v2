@@ -4,9 +4,9 @@ import {
   IsOptional,
   IsArray,
   IsEnum,
-} from 'class-validator';
+} from "class-validator";
 
-export type StockMode = 'ready_stock' | 'made_to_order' | 'hybrid';
+export type StockMode = "ready_stock" | "made_to_order" | "hybrid";
 
 export class CreateMasterProductDto {
   @IsString()
@@ -28,9 +28,18 @@ export class CreateMasterProductDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  categories?: string[];
+
+  @IsOptional()
+  @IsEnum(["men", "women", "unisex"])
+  gender?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   tags?: string[];
 
   @IsOptional()
-  @IsEnum(['ready_stock', 'made_to_order', 'hybrid'])
+  @IsEnum(["ready_stock", "made_to_order", "hybrid"])
   stockMode?: StockMode;
 }

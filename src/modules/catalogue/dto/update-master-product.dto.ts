@@ -30,6 +30,15 @@ export class UpdateMasterProductDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  categories?: string[];
+
+  @IsOptional()
+  @IsEnum(["men", "women", "unisex"])
+  gender?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   tags?: string[];
 
   @IsOptional()

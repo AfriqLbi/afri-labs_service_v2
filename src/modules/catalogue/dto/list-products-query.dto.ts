@@ -1,9 +1,18 @@
-import { IsOptional, IsString, IsBoolean, IsInt, Min, Max } from "class-validator";
+import {
+  IsOptional,
+  IsString,
+  IsBoolean,
+  IsInt,
+  Min,
+  Max,
+} from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 
 export class ListProductsQueryDto {
-  @ApiPropertyOptional({ description: "Text search on product name and description" })
+  @ApiPropertyOptional({
+    description: "Text search on product name and description",
+  })
   @IsOptional()
   @IsString()
   q?: string;
@@ -18,12 +27,22 @@ export class ListProductsQueryDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: "Filter by category (from linked MasterProduct)" })
+  @ApiPropertyOptional({
+    description: "Filter by category (from linked MasterProduct)",
+  })
   @IsOptional()
   @IsString()
   category?: string;
 
-  @ApiPropertyOptional({ description: "Max results to return (1–100, default 20)", default: 20 })
+  @ApiPropertyOptional({ description: "Filter by gender (men|women|unisex)" })
+  @IsOptional()
+  @IsString()
+  gender?: string;
+
+  @ApiPropertyOptional({
+    description: "Max results to return (1–100, default 20)",
+    default: 20,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -31,7 +50,10 @@ export class ListProductsQueryDto {
   @Max(100)
   limit?: number;
 
-  @ApiPropertyOptional({ description: "Number of results to skip (default 0)", default: 0 })
+  @ApiPropertyOptional({
+    description: "Number of results to skip (default 0)",
+    default: 0,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

@@ -140,6 +140,9 @@ export class CatalogueService {
     dto: CreateMasterProductDto,
     _ctx: ScopeContext,
   ): Promise<MasterProductDocument> {
+    if (dto.category && !dto.categories?.length) {
+      (dto as unknown as Record<string, unknown>).categories = [dto.category];
+    }
     const doc = await this.masterProductModel.create({
       ...dto,
       companyId: new Types.ObjectId(dto.companyId),
@@ -268,10 +271,40 @@ export class CatalogueService {
     // We do a two-step query to keep it simple and avoid an aggregation pipeline
     if (query.category) {
       const matchingMasters = await this.masterProductModel
-        .find({ category: query.category }, { _id: 1 })
+        .find(
+          {
+            $or: [
+              { categories: { $in: [query.category] } },
+              { category: query.category },
+            ],
+          },
+          { _id: 1 },
+        )
         .exec();
       const masterIds = matchingMasters.map((m) => m._id);
       filter["masterProductId"] = { $in: masterIds };
+    }
+
+    // Gender filter: men/women also match unisex products
+    if (query.gender) {
+      const genderFilter =
+        query.gender === "men" || query.gender === "women"
+          ? { $in: [query.gender, "unisex"] }
+          : query.gender;
+      const matchingMasters = await this.masterProductModel
+        .find({ gender: genderFilter }, { _id: 1 })
+        .exec();
+      const masterIds = matchingMasters.map((m) => m._id);
+      const existing = filter["masterProductId"];
+      if (existing) {
+        const existingIds = (existing as { $in: unknown[] }).$in;
+        const combined = existingIds.filter((id) =>
+          masterIds.some((mid) => String(mid) === String(id)),
+        );
+        filter["masterProductId"] = { $in: combined };
+      } else {
+        filter["masterProductId"] = { $in: masterIds };
+      }
     }
 
     const limit = Math.min(Math.max(1, query.limit ?? 20), 100);

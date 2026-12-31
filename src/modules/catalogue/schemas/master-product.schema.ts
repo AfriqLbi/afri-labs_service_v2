@@ -1,13 +1,13 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { Document, Types } from "mongoose";
 
 export type MasterProductDocument = MasterProduct & Document;
 
-export type StockMode = 'ready_stock' | 'made_to_order' | 'hybrid';
+export type StockMode = "ready_stock" | "made_to_order" | "hybrid";
 
-@Schema({ timestamps: true, collection: 'masterproducts' })
+@Schema({ timestamps: true, collection: "masterproducts" })
 export class MasterProduct {
-  @Prop({ type: Types.ObjectId, ref: 'Company', required: true, index: true })
+  @Prop({ type: Types.ObjectId, ref: "Company", required: true, index: true })
   companyId!: Types.ObjectId;
 
   @Prop({ required: true })
@@ -20,11 +20,17 @@ export class MasterProduct {
   category?: string;
 
   @Prop({ type: [String], index: true, default: [] })
+  categories!: string[];
+
+  @Prop({ type: String, enum: ["men", "women", "unisex"], default: null })
+  gender!: string | null;
+
+  @Prop({ type: [String], index: true, default: [] })
   tags!: string[];
 
   @Prop({
     type: String,
-    enum: ['ready_stock', 'made_to_order', 'hybrid'],
+    enum: ["ready_stock", "made_to_order", "hybrid"],
   })
   stockMode?: StockMode;
 }
