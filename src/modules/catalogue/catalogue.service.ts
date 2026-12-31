@@ -176,6 +176,14 @@ export class CatalogueService {
 
   // ─── StoreProduct ───────────────────────────────────────────────────────────
 
+  private buildSlug(text: string): string {
+    return text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/[\s-]+/g, "-");
+  }
+
   async createStoreProduct(
     dto: CreateStoreProductDto,
     _ctx: ScopeContext,
@@ -186,6 +194,11 @@ export class CatalogueService {
       storeId: new Types.ObjectId(dto.storeId),
       countryId: new Types.ObjectId(dto.countryId),
     });
+    const suffix = doc._id.toString().slice(-4);
+    const slugBase = this.buildSlug(dto.slug ?? dto.name);
+    const slug = `${slugBase}-${suffix}`;
+    doc.slug = slug;
+    await doc.save();
     return doc;
   }
 
@@ -223,6 +236,24 @@ export class CatalogueService {
       await this.catalogueCache.invalidate(String(doc.storeId), String(slug));
     }
     return this.attachCdnUrls(doc);
+  }
+
+  /**
+   * Public product lookup by store + product ID.
+   * Returns the same enriched shape as listProducts items.
+   */
+  async getStoreProductById(
+    storeId: string,
+    productId: string,
+  ): Promise<ProductListItem> {
+    const doc = await this.storeProductModel
+      .findOne({
+        _id: new Types.ObjectId(productId),
+        storeId: new Types.ObjectId(storeId),
+      })
+      .exec();
+    if (!doc) throw new NotFoundException("StoreProduct not found");
+    return this.enrichProduct(doc);
   }
 
   /**

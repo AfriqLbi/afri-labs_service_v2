@@ -188,6 +188,23 @@ export class CatalogueController {
     return result.data;
   }
 
+  /**
+   * GET /api/v1/stores/:storeId/products/:productId
+   * Public single-product lookup by store + product ID.
+   * Returns the same enriched shape as the product listing.
+   * NOTE: declared after the slug route so the slug route takes priority.
+   */
+  @Public()
+  @Get("stores/:storeId/products/:productId")
+  @ApiOperation({ summary: "Get a store product by ID (public)" })
+  @ApiOkResponse({ description: "Enriched product" })
+  getStoreProductById(
+    @Param("storeId") storeId: string,
+    @Param("productId") productId: string,
+  ) {
+    return this.service.getStoreProductById(storeId, productId);
+  }
+
   @Patch("products/:id")
   @Roles("super_admin", "country_manager", "store_manager")
   @ApiBearerAuth("access-token")

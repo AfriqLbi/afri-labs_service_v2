@@ -6,7 +6,7 @@ import {
   IsBoolean,
   IsNumber,
   IsObject,
-} from 'class-validator';
+} from "class-validator";
 
 export class CreateStoreProductDto {
   @IsString()
@@ -41,6 +41,10 @@ export class CreateStoreProductDto {
   @IsOptional()
   @IsNumber()
   position?: number;
+
+  @IsOptional()
+  @IsString()
+  slug?: string;
 
   @IsOptional()
   @IsObject()
