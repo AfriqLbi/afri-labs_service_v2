@@ -76,7 +76,11 @@ export class User {
   @Prop({
     type: [
       {
-        tokenHash: { type: String, select: false },
+        // tokenHash must NOT have select:false here — the outer select:false on
+        // refreshTokens already hides the whole array by default. Adding it on
+        // the nested field means .select("+refreshTokens") still returns
+        // tokenHash as undefined, breaking bcrypt.compare.
+        tokenHash: { type: String },
         expiresAt: { type: Date },
       },
     ],
