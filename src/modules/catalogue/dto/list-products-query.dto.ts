@@ -3,6 +3,7 @@ import {
   IsString,
   IsBoolean,
   IsInt,
+  IsEnum,
   Min,
   Max,
 } from "class-validator";
@@ -36,7 +37,7 @@ export class ListProductsQueryDto {
 
   @ApiPropertyOptional({ description: "Filter by gender (men|women|unisex)" })
   @IsOptional()
-  @IsString()
+  @IsEnum(["men", "women", "unisex"])
   gender?: string;
 
   @ApiPropertyOptional({

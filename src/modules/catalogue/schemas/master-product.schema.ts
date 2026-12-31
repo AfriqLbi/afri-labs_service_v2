@@ -22,7 +22,12 @@ export class MasterProduct {
   @Prop({ type: [String], index: true, default: [] })
   categories!: string[];
 
-  @Prop({ type: String, enum: ["men", "women", "unisex"], default: null })
+  @Prop({
+    type: String,
+    enum: ["men", "women", "unisex"],
+    default: null,
+    index: true,
+  })
   gender!: string | null;
 
   @Prop({ type: [String], index: true, default: [] })

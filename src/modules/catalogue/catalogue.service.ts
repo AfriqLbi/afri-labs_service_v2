@@ -164,6 +164,9 @@ export class CatalogueService {
     dto: UpdateMasterProductDto,
     _ctx: ScopeContext,
   ): Promise<MasterProductDocument> {
+    if (dto.category && !dto.categories?.length) {
+      (dto as unknown as Record<string, unknown>).categories = [dto.category];
+    }
     const doc = await this.masterProductModel
       .findByIdAndUpdate(id, { $set: dto }, { new: true })
       .exec();
@@ -298,8 +301,9 @@ export class CatalogueService {
       const existing = filter["masterProductId"];
       if (existing) {
         const existingIds = (existing as { $in: unknown[] }).$in;
+        const masterIdSet = new Set(masterIds.map((mid) => String(mid)));
         const combined = existingIds.filter((id) =>
-          masterIds.some((mid) => String(mid) === String(id)),
+          masterIdSet.has(String(id)),
         );
         filter["masterProductId"] = { $in: combined };
       } else {
