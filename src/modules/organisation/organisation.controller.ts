@@ -140,17 +140,20 @@ export class OrganisationController {
   @ApiBearerAuth("access-token")
   @ApiOperation({ summary: "Create a country" })
   @ApiCreatedResponse({ description: "Country created" })
-  createCountry(
+  async createCountry(
     @Headers("x-company-id") companyHeader: string | undefined,
     @Body() dto: CreateCountryDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
-    const companyId = [dto.companyId, companyHeader, ctx.companyId].find(
+    let companyId = [dto.companyId, companyHeader, ctx.companyId].find(
       (candidate): candidate is string =>
         typeof candidate === "string" &&
         candidate.trim().length > 0 &&
         candidate !== "global",
     );
+    if (!companyId) {
+      companyId = (await this.service.getDefaultCompanyId()) ?? undefined;
+    }
     if (!companyId) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",
@@ -206,17 +209,20 @@ export class OrganisationController {
   @ApiBearerAuth("access-token")
   @ApiOperation({ summary: "Create a store" })
   @ApiCreatedResponse({ description: "Store created" })
-  createStore(
+  async createStore(
     @Headers("x-company-id") companyHeader: string | undefined,
     @Body() dto: CreateStoreDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
-    const companyId = [dto.companyId, companyHeader, ctx.companyId].find(
+    let companyId = [dto.companyId, companyHeader, ctx.companyId].find(
       (candidate): candidate is string =>
         typeof candidate === "string" &&
         candidate.trim().length > 0 &&
         candidate !== "global",
     );
+    if (!companyId) {
+      companyId = (await this.service.getDefaultCompanyId()) ?? undefined;
+    }
     if (!companyId) {
       throw new BadRequestException({
         code: "VALIDATION_ERROR",

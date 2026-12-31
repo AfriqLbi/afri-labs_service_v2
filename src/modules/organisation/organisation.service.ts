@@ -86,6 +86,21 @@ export class OrganisationService {
   }
 
   /**
+   * Bootstrap tenant resolution: the single existing Company's id, or null.
+   * Write paths (country/store create) use this when neither the payload,
+   * the X-Company-Id header, nor the caller's JWT carries a company scope —
+   * so first-run organisation setup never 400s on an id nobody knows yet.
+   */
+  async getDefaultCompanyId(): Promise<string | null> {
+    const company = await this.companyModel
+      .findOne()
+      .select("_id")
+      .lean()
+      .exec();
+    return company ? String(company._id) : null;
+  }
+
+  /**
    * List companies for admin/company screens.
    * super_admin and finance see every company; other callers see only the
    * company bound to their JWT scope (empty when their scope carries no
