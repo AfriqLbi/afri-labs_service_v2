@@ -41,6 +41,12 @@ export interface SelectorCountry {
   currency: string;
   language: string;
   timeZone: string;
+  minorUnit: number;
+  status: string;
+  guestCheckoutEnabled: boolean;
+  returnWindowDays: number;
+  gatewayPriority: string[];
+  marketingConsentRequired: boolean;
   featureFlags: FeatureFlags;
   stores: SelectorStore[];
 }
@@ -198,9 +204,16 @@ export class OrganisationService {
     updates: Partial<{
       name: string;
       status: string;
+      isoCode: string;
+      currency: string;
+      minorUnit: number;
+      timeZone: string;
+      language: string;
       guestCheckoutEnabled: boolean;
       returnWindowDays: number;
       gatewayPriority: string[];
+      marketingConsentRequired: boolean;
+      featureFlags: Record<string, boolean>;
     }>,
     actorId: string,
   ): Promise<CountryDocument> {
@@ -215,9 +228,14 @@ export class OrganisationService {
       actorId,
       countryId: id,
     });
-    // Invalidate selector cache for this country's company. Requirement 2.5.
+    // Invalidate selector caches (company-scoped and the no-header "all"
+    // key) so saved settings are not re-served from a stale shape.
+    // Requirement 2.5.
     try {
-      await this.redis.del(`selector:${String(country.companyId)}`);
+      await this.redis.del(
+        `selector:${String(country.companyId)}`,
+        "selector:all",
+      );
     } catch {
       // Cache invalidation failure is non-fatal.
     }
@@ -300,9 +318,13 @@ export class OrganisationService {
       actorId: ctx.userId,
       storeId: id,
     });
-    // Invalidate selector cache for this store's company. Requirement 2.5.
+    // Invalidate selector caches (company-scoped and the no-header "all"
+    // key). Requirement 2.5.
     try {
-      await this.redis.del(`selector:${String(store.companyId)}`);
+      await this.redis.del(
+        `selector:${String(store.companyId)}`,
+        "selector:all",
+      );
     } catch {
       // Cache invalidation failure is non-fatal.
     }
@@ -369,6 +391,18 @@ export class OrganisationService {
       currency: country.currency,
       language: country.language,
       timeZone: country.timeZone,
+      minorUnit: country.minorUnit ?? 2,
+      status: country.status ?? "active",
+      guestCheckoutEnabled:
+        (country as unknown as { guestCheckoutEnabled?: boolean })
+          .guestCheckoutEnabled ?? true,
+      returnWindowDays:
+        (country as unknown as { returnWindowDays?: number })
+          .returnWindowDays ?? 14,
+      gatewayPriority: country.gatewayPriority ?? [],
+      marketingConsentRequired:
+        (country as unknown as { marketingConsentRequired?: boolean })
+          .marketingConsentRequired ?? false,
       featureFlags:
         (country as unknown as { featureFlags: FeatureFlags }).featureFlags ??
         ({} as FeatureFlags),
@@ -433,6 +467,18 @@ export class OrganisationService {
       currency: country.currency,
       language: country.language,
       timeZone: country.timeZone,
+      minorUnit: country.minorUnit ?? 2,
+      status: country.status ?? "active",
+      guestCheckoutEnabled:
+        (country as unknown as { guestCheckoutEnabled?: boolean })
+          .guestCheckoutEnabled ?? true,
+      returnWindowDays:
+        (country as unknown as { returnWindowDays?: number })
+          .returnWindowDays ?? 14,
+      gatewayPriority: country.gatewayPriority ?? [],
+      marketingConsentRequired:
+        (country as unknown as { marketingConsentRequired?: boolean })
+          .marketingConsentRequired ?? false,
       featureFlags:
         (country as unknown as { featureFlags: FeatureFlags }).featureFlags ??
         ({} as FeatureFlags),

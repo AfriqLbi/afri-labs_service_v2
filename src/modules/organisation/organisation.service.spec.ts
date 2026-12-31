@@ -236,6 +236,12 @@ describe("OrganisationService — country selector and feature flag sync", () =>
       currency: "NGN",
       language: "en",
       timeZone: "Africa/Lagos",
+      minorUnit: 100,
+      status: "paused",
+      guestCheckoutEnabled: false,
+      returnWindowDays: 21,
+      gatewayPriority: ["paystack", "stripe"],
+      marketingConsentRequired: true,
       featureFlags: {
         guestCheckoutEnabled: true,
         posEnabled: true,
@@ -268,6 +274,13 @@ describe("OrganisationService — country selector and feature flag sync", () =>
         redis.setex.mock.calls[0][2] as string,
       ) as SelectorCountry[];
       expect(stored[0].isoCode).toBe("NG");
+      // Persisted country settings are part of the selector payload
+      expect(stored[0].guestCheckoutEnabled).toBe(false);
+      expect(stored[0].returnWindowDays).toBe(21);
+      expect(stored[0].gatewayPriority).toEqual(["paystack", "stripe"]);
+      expect(stored[0].marketingConsentRequired).toBe(true);
+      expect(stored[0].minorUnit).toBe(100);
+      expect(stored[0].status).toBe("paused");
       expect(result[0].isoCode).toBe("NG");
     });
 
@@ -280,6 +293,12 @@ describe("OrganisationService — country selector and feature flag sync", () =>
           currency: "NGN",
           language: "en",
           timeZone: "Africa/Lagos",
+          minorUnit: 100,
+          status: "active",
+          guestCheckoutEnabled: true,
+          returnWindowDays: 14,
+          gatewayPriority: [],
+          marketingConsentRequired: false,
           featureFlags: {
             guestCheckoutEnabled: true,
             posEnabled: true,
@@ -378,7 +397,7 @@ describe("OrganisationService — country selector and feature flag sync", () =>
         "admin",
       );
 
-      expect(redis.del).toHaveBeenCalledWith("selector:c1");
+      expect(redis.del).toHaveBeenCalledWith("selector:c1", "selector:all");
     });
 
     it("invalidates the selector cache after updateStore()", async () => {
@@ -418,7 +437,7 @@ describe("OrganisationService — country selector and feature flag sync", () =>
         superAdmin,
       );
 
-      expect(redis.del).toHaveBeenCalledWith("selector:c1");
+      expect(redis.del).toHaveBeenCalledWith("selector:c1", "selector:all");
     });
 
     it("does not throw if Redis.del fails during country update (non-fatal)", async () => {
