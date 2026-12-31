@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   MethodNotAllowedException,
@@ -195,6 +196,12 @@ export class PurchaseOrdersService {
       );
     }
 
+    // Route param ids are client-supplied: reject non-hex values with a 400
+    // instead of letting Mongoose throw a cast error (HTTP 500).
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException("id must be a valid MongoDB ObjectId");
+    }
+
     // Load PO outside the session to perform cheap validations first.
     const po = await this.purchaseOrderModel.findById(id).exec();
     if (!po) {
@@ -382,6 +389,12 @@ export class PurchaseOrdersService {
       );
     }
 
+    // Route param ids are client-supplied: reject non-hex values with a 400
+    // instead of letting Mongoose throw a cast error (HTTP 500).
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException("id must be a valid MongoDB ObjectId");
+    }
+
     const po = await this.purchaseOrderModel.findById(id).exec();
     if (!po) {
       throw new NotFoundException("Purchase order not found");
@@ -427,14 +440,32 @@ export class PurchaseOrdersService {
     if (ctx.roles.includes("super_admin")) {
       // super_admin may pass an optional storeId filter
       if (query.storeId) {
+        // Client-supplied filter value: invalid ids are a 400, not a cast throw
+        if (!Types.ObjectId.isValid(query.storeId)) {
+          throw new BadRequestException(
+            "storeId must be a valid MongoDB ObjectId",
+          );
+        }
         filter["storeId"] = new Types.ObjectId(query.storeId);
       }
     } else {
-      // All other roles are scoped to their own stores
-      const storeIds = query.storeId
-        ? [new Types.ObjectId(query.storeId)]
-        : ctx.storeIds.map((s) => new Types.ObjectId(s));
-      filter["storeId"] = { $in: storeIds };
+      // All other roles are scoped to their own stores. Scope ids come from
+      // the JWT and may be absent or non-hex (e.g. the "global" company
+      // sentinel), so filter them to valid ObjectIds instead of casting.
+      if (query.storeId) {
+        if (!Types.ObjectId.isValid(query.storeId)) {
+          throw new BadRequestException(
+            "storeId must be a valid MongoDB ObjectId",
+          );
+        }
+        filter["storeId"] = new Types.ObjectId(query.storeId);
+      } else {
+        filter["storeId"] = {
+          $in: ctx.storeIds
+            .filter((s) => Types.ObjectId.isValid(s))
+            .map((s) => new Types.ObjectId(s)),
+        };
+      }
     }
 
     if (query.status) {
@@ -442,6 +473,12 @@ export class PurchaseOrdersService {
     }
 
     if (query.supplierId) {
+      // Client-supplied filter value: invalid ids are a 400, not a cast throw
+      if (!Types.ObjectId.isValid(query.supplierId)) {
+        throw new BadRequestException(
+          "supplierId must be a valid MongoDB ObjectId",
+        );
+      }
       filter["supplierId"] = new Types.ObjectId(query.supplierId);
     }
 
@@ -455,6 +492,12 @@ export class PurchaseOrdersService {
    * Non-super_admins may only view POs for their stores.
    */
   async findOne(id: string, ctx: ScopeContext): Promise<PurchaseOrderDocument> {
+    // Route param ids are client-supplied: reject non-hex values with a 400
+    // instead of letting Mongoose throw a cast error (HTTP 500).
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException("id must be a valid MongoDB ObjectId");
+    }
+
     const po = await this.purchaseOrderModel.findById(id).exec();
     if (!po) {
       throw new NotFoundException("Purchase order not found");
