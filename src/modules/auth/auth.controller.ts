@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  NotFoundException,
   UseGuards,
   HttpStatus as Status,
 } from "@nestjs/common";
@@ -200,7 +201,7 @@ export class AuthController {
     @Body() dto: CreateAdminUserDto,
     @CurrentUser() ctx: ScopeContext,
   ) {
-    return this.authService.createAdminUser(dto, ctx.userId);
+    return this.authService.createAdminUser(dto, ctx.userId, ctx);
   }
 
   /**
@@ -270,6 +271,33 @@ export class AuthController {
     @CurrentUser() ctx: ScopeContext,
   ) {
     return this.authService.assignRoles(id, dto.roles, ctx.userId);
+  }
+
+  /**
+   * POST /api/v1/users/:id/totp/reset
+   * super_admin generates a fresh TOTP secret for a target user and returns
+   * the otpauth URI so the admin can display a QR code for them to scan.
+   * Resets totpEnabled to false until the user confirms the new secret.
+   */
+  @Post("users/:id/totp/reset")
+  @Roles("super_admin")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Admin: reset TOTP for a user (super_admin only)" })
+  @ApiOkResponse({ description: "New TOTP secret generated" })
+  async resetUserTotp(@Param("id") id: string) {
+    const { secret, otpauth } = this.totpService.generateSecret();
+    const user = await this.userModel
+      .findByIdAndUpdate(
+        id,
+        { $set: { totpSecret: secret, totpEnabled: false } },
+        { new: true },
+      )
+      .exec();
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    return { otpauth };
   }
 
   /**
