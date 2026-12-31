@@ -448,7 +448,7 @@ export class OrdersService {
     }
 
     // ── Step 15: Enqueue order_placed notification (Requirement 35.1) ──────
-    // Recipient: the order's contact email — guestEmail for guest orders,
+    // Recipient 1: the order's contact email — guestEmail for guest orders,
     // the customer's User email otherwise. Enqueue is fire-and-forget: a
     // Redis blip must never fail an otherwise-created order (same guard
     // pattern as ReservationService's delayed release jobs).
@@ -477,6 +477,48 @@ export class OrdersService {
         )
         .catch(() => {
           // Notification enqueue failures are intentionally swallowed.
+        });
+    }
+
+    // Recipient 2: the fulfilling store's notification email — store staff
+    // receive a parallel order-placed email so they know to prepare the
+    // shipment. Uses the Store.notificationEmail field set in the admin
+    // Stores page. Fire-and-forget like the customer email above.
+    const fulfillingStoreDoc = await this.storeModel
+      .findById(new Types.ObjectId(fulfillingStoreId))
+      .exec()
+      .catch(() => null);
+    const storeNotificationEmail =
+      (
+        fulfillingStoreDoc as unknown as {
+          notificationEmail?: string | null;
+        } | null
+      )?.notificationEmail ?? null;
+    if (storeNotificationEmail) {
+      await this.notificationsQueue
+        .add(
+          ORDER_PLACED_JOB_NAME,
+          {
+            templateType: ORDER_PLACED_JOB_NAME,
+            recipientEmail: storeNotificationEmail,
+            data: {
+              orderId,
+              orderNumber,
+              total,
+              currency,
+              storeId: fulfillingStoreId,
+              countryId: dto.countryId,
+              guest: isGuest,
+              isStoreNotification: true,
+            },
+          },
+          {
+            jobId: `order_placed_store:${orderId}`,
+            removeOnComplete: true,
+          },
+        )
+        .catch(() => {
+          // Same fire-and-forget guard as the customer email.
         });
     }
 

@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsIn,
   IsObject,
+  IsEmail,
   Matches,
   Length,
 } from "class-validator";
@@ -32,6 +33,12 @@ export class CreateStoreDto {
   @IsOptional() @IsObject() address?: Record<string, unknown>;
   @IsOptional() @IsObject() settings?: Record<string, unknown>;
   @IsOptional() @IsBoolean() fulfillsFromPhysical?: boolean;
+
+  /** Contact email for this store — used for order notifications. */
+  @IsOptional() @IsEmail() notificationEmail?: string;
+
+  /** Contact phone number for this store. */
+  @IsOptional() @IsString() phone?: string;
 
   @IsOptional()
   @IsIn(["active", "paused", "archived"])

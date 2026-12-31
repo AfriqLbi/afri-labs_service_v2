@@ -1,20 +1,25 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
+import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { Document, Types } from "mongoose";
 
 export type StoreDocument = Store & Document;
 
 const AddressSchema = {
-  line1: String, line2: String, city: String,
-  state: String, country: String, postalCode: String,
-  lat: Number, lng: Number,
+  line1: String,
+  line2: String,
+  city: String,
+  state: String,
+  country: String,
+  postalCode: String,
+  lat: Number,
+  lng: Number,
 };
 
-@Schema({ timestamps: true, collection: 'stores' })
+@Schema({ timestamps: true, collection: "stores" })
 export class Store {
-  @Prop({ type: Types.ObjectId, ref: 'Country', required: true, index: true })
+  @Prop({ type: Types.ObjectId, ref: "Country", required: true, index: true })
   countryId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Company', required: true, index: true })
+  @Prop({ type: Types.ObjectId, ref: "Company", required: true, index: true })
   companyId!: Types.ObjectId;
 
   @Prop({ required: true })
@@ -23,7 +28,11 @@ export class Store {
   @Prop({ required: true, uppercase: true })
   code!: string;
 
-  @Prop({ type: String, enum: ['physical', 'online', 'warehouse', 'pickup_point'], required: true })
+  @Prop({
+    type: String,
+    enum: ["physical", "online", "warehouse", "pickup_point"],
+    required: true,
+  })
   type!: string;
 
   @Prop({ type: AddressSchema, default: {} })
@@ -35,7 +44,20 @@ export class Store {
   @Prop({ default: false })
   fulfillsFromPhysical!: boolean;
 
-  @Prop({ type: String, enum: ['active', 'paused', 'archived'], default: 'active', index: true })
+  /** Contact email for order notifications sent to store staff. */
+  @Prop({ type: String, default: null })
+  notificationEmail!: string | null;
+
+  /** Store phone number. */
+  @Prop({ type: String, default: null })
+  phone!: string | null;
+
+  @Prop({
+    type: String,
+    enum: ["active", "paused", "archived"],
+    default: "active",
+    index: true,
+  })
   status!: string;
 }
 
