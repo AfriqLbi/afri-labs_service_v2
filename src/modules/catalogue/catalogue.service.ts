@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -34,6 +35,7 @@ import { UpdateStoreProductDto } from "./dto/update-store-product.dto";
 import { CreateVariantDto } from "./dto/create-variant.dto";
 import { UpdateVariantDto } from "./dto/update-variant.dto";
 import { ListProductsQueryDto } from "./dto/list-products-query.dto";
+import { ListMasterProductsQueryDto } from "./dto/list-master-products-query.dto";
 
 /** Enriched variant shape returned to the storefront. */
 export interface VariantWithPriceAndStock {
@@ -84,6 +86,32 @@ export interface ProductListItem {
   inStock: boolean;
   createdAt?: Date;
   updatedAt?: Date;
+}
+
+/** Lean master product row for the admin master-product picker. */
+export interface MasterProductListItem {
+  id: string;
+  companyId: string;
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  categories: string[];
+  gender: string | null;
+  stockMode?: string | null;
+  tags: string[];
+  /** Number of StoreProducts derived from this master product. */
+  storeProductCount: number;
+  /** Distinct stores carrying this master product. */
+  storeIds: string[];
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface MasterProductListResult {
+  items: MasterProductListItem[];
+  total: number;
+  limit: number;
+  skip: number;
 }
 
 @Injectable()
@@ -172,6 +200,139 @@ export class CatalogueService {
       .exec();
     if (!doc) throw new NotFoundException("MasterProduct not found");
     return doc;
+  }
+
+  /**
+   * List master products for the admin master-product picker.
+   *
+   * Scope resolution mirrors suppliers findAll:
+   *   - super_admin and the "global" companyId sentinel list unscoped;
+   *   - otherwise results are filtered to the caller's valid companyId
+   *     ObjectId, and an unresolvable scope sees no rows ($in: []).
+   *
+   * Store usage (storeProductCount + storeIds) is derived from a single
+   * aggregation over the storeproducts collection grouped by masterProductId,
+   * never from per-master queries.
+   */
+  async listMasterProducts(
+    query: ListMasterProductsQueryDto,
+    ctx: ScopeContext,
+  ): Promise<MasterProductListResult> {
+    const isSuperAdmin = ctx.roles.includes("super_admin");
+    const filter: Record<string, unknown> = {};
+
+    if (!isSuperAdmin && ctx.companyId !== "global") {
+      if (ctx.companyId && Types.ObjectId.isValid(ctx.companyId)) {
+        filter["companyId"] = new Types.ObjectId(ctx.companyId);
+      } else {
+        filter["companyId"] = { $in: [] };
+      }
+    }
+
+    // Clauses are combined with $and so text search, category, and gender
+    // filters never collapse into a single $or (which would OR them).
+    const andClauses: Record<string, unknown>[] = [];
+
+    // Case-insensitive substring search on name/description. The pattern is
+    // escaped so client input is treated literally, never as regex syntax.
+    if (query.q && query.q.trim().length > 0) {
+      const escaped = query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const matcher = { $regex: escaped, $options: "i" };
+      andClauses.push({ $or: [{ name: matcher }, { description: matcher }] });
+    }
+
+    // Category filter: same $or over the categories array and the legacy
+    // category string that listProducts applies on MasterProduct.
+    if (query.category) {
+      andClauses.push({
+        $or: [
+          { categories: { $in: [query.category] } },
+          { category: query.category },
+        ],
+      });
+    }
+
+    if (andClauses.length > 0) {
+      filter["$and"] = andClauses;
+    }
+
+    // Gender filter: men/women also match unisex masters (same fan-out as
+    // listProducts).
+    if (query.gender) {
+      filter["gender"] =
+        query.gender === "men" || query.gender === "women"
+          ? { $in: [query.gender, "unisex"] }
+          : query.gender;
+    }
+
+    const limit = Math.min(Math.max(1, query.limit ?? 20), 100);
+    const skip = Math.max(0, query.skip ?? 0);
+
+    const [docs, total] = await Promise.all([
+      this.masterProductModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .exec(),
+      this.masterProductModel.countDocuments(filter).exec(),
+    ]);
+
+    const masterIds = docs.map((doc) => doc._id as Types.ObjectId);
+
+    const usageRows = masterIds.length
+      ? ((await this.storeProductModel
+          .aggregate([
+            { $match: { masterProductId: { $in: masterIds } } },
+            {
+              $group: {
+                _id: "$masterProductId",
+                storeProductCount: { $sum: 1 },
+                storeIds: { $addToSet: "$storeId" },
+              },
+            },
+          ])
+          .exec()) as Array<{
+          _id: unknown;
+          storeProductCount: number;
+          storeIds: unknown[];
+        }>)
+      : [];
+
+    const usageByMasterId = new Map(
+      usageRows.map((row) => [
+        String(row._id),
+        {
+          storeProductCount: row.storeProductCount ?? 0,
+          storeIds: (row.storeIds ?? []).map((id) => String(id)),
+        },
+      ]),
+    );
+
+    const items: MasterProductListItem[] = docs.map((doc) => {
+      const plain = (doc.toObject ? doc.toObject() : { ...doc }) as Record<
+        string,
+        unknown
+      >;
+      const usage = usageByMasterId.get(String(doc._id));
+      return {
+        id: String(doc._id),
+        companyId: String(doc.companyId),
+        name: doc.name,
+        description: doc.description ?? null,
+        category: doc.category ?? null,
+        categories: doc.categories ?? [],
+        gender: doc.gender ?? null,
+        stockMode: doc.stockMode ?? null,
+        tags: doc.tags ?? [],
+        storeProductCount: usage?.storeProductCount ?? 0,
+        storeIds: usage?.storeIds ?? [],
+        createdAt: plain["createdAt"] as Date | undefined,
+        updatedAt: plain["updatedAt"] as Date | undefined,
+      };
+    });
+
+    return { items, total, limit, skip };
   }
 
   // ─── StoreProduct ───────────────────────────────────────────────────────────
@@ -284,6 +445,25 @@ export class CatalogueService {
   }
 
   /**
+   * Intersect an existing masterProductId filter (either undefined or a
+   * { $in: [...] } clause) with a fresh set of matching master ids, so the
+   * masterProductId param and the category/gender filters all apply.
+   */
+  private intersectMasterIdFilter(
+    existing: unknown,
+    masterIds: unknown[],
+  ): { $in: unknown[] } {
+    const existingIds = (existing as { $in?: unknown[] } | undefined)?.$in;
+    if (!existingIds) {
+      return { $in: masterIds };
+    }
+    const masterIdSet = new Set(masterIds.map((mid) => String(mid)));
+    return {
+      $in: existingIds.filter((id) => masterIdSet.has(String(id))),
+    };
+  }
+
+  /**
    * Public product listing for a store with optional text search and filters.
    * Supports: q (text search), isActive, category (via MasterProduct), limit, skip.
    */
@@ -301,6 +481,20 @@ export class CatalogueService {
       filter["$text"] = { $search: query.q };
     }
 
+    // Master product filter: route/query param ids are client-supplied, so
+    // reject non-hex values with a 400 instead of a cast throw (HTTP 500).
+    // Seeded as $in so the category/gender branches below can intersect it.
+    if (query.masterProductId) {
+      if (!Types.ObjectId.isValid(query.masterProductId)) {
+        throw new BadRequestException(
+          "masterProductId must be a valid MongoDB ObjectId",
+        );
+      }
+      filter["masterProductId"] = {
+        $in: [new Types.ObjectId(query.masterProductId)],
+      };
+    }
+
     // Category filter: requires a lookup on MasterProduct
     // We do a two-step query to keep it simple and avoid an aggregation pipeline
     if (query.category) {
@@ -316,7 +510,10 @@ export class CatalogueService {
         )
         .exec();
       const masterIds = matchingMasters.map((m) => m._id);
-      filter["masterProductId"] = { $in: masterIds };
+      filter["masterProductId"] = this.intersectMasterIdFilter(
+        filter["masterProductId"],
+        masterIds,
+      );
     }
 
     // Gender filter: men/women also match unisex products
@@ -329,17 +526,10 @@ export class CatalogueService {
         .find({ gender: genderFilter }, { _id: 1 })
         .exec();
       const masterIds = matchingMasters.map((m) => m._id);
-      const existing = filter["masterProductId"];
-      if (existing) {
-        const existingIds = (existing as { $in: unknown[] }).$in;
-        const masterIdSet = new Set(masterIds.map((mid) => String(mid)));
-        const combined = existingIds.filter((id) =>
-          masterIdSet.has(String(id)),
-        );
-        filter["masterProductId"] = { $in: combined };
-      } else {
-        filter["masterProductId"] = { $in: masterIds };
-      }
+      filter["masterProductId"] = this.intersectMasterIdFilter(
+        filter["masterProductId"],
+        masterIds,
+      );
     }
 
     const limit = Math.min(Math.max(1, query.limit ?? 20), 100);

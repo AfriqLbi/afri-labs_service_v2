@@ -29,6 +29,7 @@ import { CreateVariantDto } from "./dto/create-variant.dto";
 import { UpdateVariantDto } from "./dto/update-variant.dto";
 import { CopyToStoreDto } from "./dto/copy-to-store.dto";
 import { ListProductsQueryDto } from "./dto/list-products-query.dto";
+import { ListMasterProductsQueryDto } from "./dto/list-master-products-query.dto";
 import { CurrentUser } from "../../core/scope/current-user.decorator";
 import { Public } from "../../shared/decorators/public.decorator";
 import { Roles } from "../../shared/decorators/roles.decorator";
@@ -51,6 +52,54 @@ export class CatalogueController {
     @CurrentUser() ctx: ScopeContext,
   ) {
     return this.service.createMasterProduct(dto, ctx);
+  }
+
+  /**
+   * GET /api/v1/master-products
+   * Paginated master product listing for the admin master-product picker.
+   * Each item carries the master doc plus per-store usage derived from the
+   * storeproducts collection (storeProductCount + storeIds).
+   */
+  @Get("master-products")
+  @Roles("super_admin", "country_manager", "store_manager")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({
+    summary: "List master products (with store usage counts)",
+  })
+  @ApiOkResponse({ description: "Paginated master product list" })
+  @ApiQuery({
+    name: "q",
+    required: false,
+    description: "Case-insensitive search on name and description",
+  })
+  @ApiQuery({
+    name: "category",
+    required: false,
+    description:
+      "Filter by category (matches categories[] or legacy category string)",
+  })
+  @ApiQuery({
+    name: "gender",
+    required: false,
+    description: "Filter by gender (men|women|unisex)",
+  })
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    type: Number,
+    description: "Max results (1–100, default 20)",
+  })
+  @ApiQuery({
+    name: "skip",
+    required: false,
+    type: Number,
+    description: "Offset for pagination (default 0)",
+  })
+  listMasterProducts(
+    @Query() query: ListMasterProductsQueryDto,
+    @CurrentUser() ctx: ScopeContext,
+  ) {
+    return this.service.listMasterProducts(query, ctx);
   }
 
   @Get("master-products/:id")
@@ -136,6 +185,16 @@ export class CatalogueController {
     name: "category",
     required: false,
     description: "Filter by category (from linked MasterProduct)",
+  })
+  @ApiQuery({
+    name: "gender",
+    required: false,
+    description: "Filter by gender (men|women|unisex)",
+  })
+  @ApiQuery({
+    name: "masterProductId",
+    required: false,
+    description: "Filter by linked master product id",
   })
   @ApiQuery({
     name: "limit",

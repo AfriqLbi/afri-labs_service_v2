@@ -41,6 +41,13 @@ export class ListProductsQueryDto {
   gender?: string;
 
   @ApiPropertyOptional({
+    description: "Filter by the linked master product id",
+  })
+  @IsOptional()
+  @IsString()
+  masterProductId?: string;
+
+  @ApiPropertyOptional({
     description: "Max results to return (1–100, default 20)",
     default: 20,
   })
