@@ -44,6 +44,9 @@ export class Reservation {
     default: "active",
   })
   status!: ReservationStatus;
+
+  @Prop({ type: String, enum: ["standard", "preorder"], default: "standard" })
+  type!: "standard" | "preorder";
 }
 
 export const ReservationSchema = SchemaFactory.createForClass(Reservation);

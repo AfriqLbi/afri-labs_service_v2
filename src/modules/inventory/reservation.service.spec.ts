@@ -141,6 +141,8 @@ interface CommitMocksOverrides {
   storeDoc?: unknown;
   otherStoreDoc?: unknown;
   levelResults?: Array<unknown>;
+  /** Per-call results returned by stockLevelModel.findOne (preorder bypass). */
+  levelFindOneResults?: Array<unknown>;
   reservationDocs?: Array<unknown>;
   reservationCreateError?: Error;
   /** Reservation lookup result for release(). */
@@ -184,8 +186,18 @@ function buildMocks(overrides: CommitMocksOverrides = {}) {
   // Ordered log of transactional writes — lets tests assert the design.md
   // step order without depending on jest invocationCallOrder internals.
   const writeOrder: string[] = [];
+  const levelFindOneResults = overrides.levelFindOneResults ?? [makeLevelDoc()];
+  let levelFindOneCall = 0;
   const stockLevelModel = {
     db: { startSession: jest.fn().mockResolvedValue(session) },
+    findOne: jest.fn().mockImplementation(() => {
+      const result =
+        levelFindOneResults[
+          Math.min(levelFindOneCall, levelFindOneResults.length - 1)
+        ];
+      levelFindOneCall += 1;
+      return sessionExecChain(result);
+    }),
     findOneAndUpdate: jest.fn().mockImplementation(() => {
       writeOrder.push("stock-level-update");
       const result = levelResults[Math.min(levelCall, levelResults.length - 1)];
@@ -295,7 +307,11 @@ async function buildService(mocks: Mocks): Promise<ReservationService> {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       ReservationService,
-        { provide: getModelToken('AccountingPeriod'), useValue: { findOne: async () => null } },      {
+      {
+        provide: getModelToken("AccountingPeriod"),
+        useValue: { findOne: async () => null },
+      },
+      {
         provide: getModelToken(Reservation.name),
         useValue: mocks.reservationModel,
       },
@@ -453,6 +469,67 @@ describe("ReservationService.reserve() single line (Requirement 21.1)", () => {
       true,
     );
     expect(mocks.session.endSession).toHaveBeenCalled();
+  });
+});
+
+// ─── Preorder bypass (FEAT-002) ───────────────────────────────────────────────
+
+describe("ReservationService.reserve() preorder bypass (FEAT-002)", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2025-01-15T10:00:00.000Z"));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("does not throw INSUFFICIENT_STOCK when StockLevel.preorderEnabled=true and onHand=0", async () => {
+    const preorderLevel = {
+      _id: new Types.ObjectId(),
+      storeId: new Types.ObjectId(mockStoreId),
+      variantId: new Types.ObjectId(mockVariantId),
+      onHand: 0,
+      reserved: 0,
+      preorderEnabled: true,
+    };
+    const preorderReservation = makeReservationDoc({ type: "preorder" });
+    const mocks = buildMocks({
+      levelFindOneResults: [preorderLevel],
+      reservationDocs: [preorderReservation],
+    });
+    const service = await buildService(mocks);
+
+    const created = await service.reserve(mockOrderId, singleLine);
+
+    expect(created).toHaveLength(1);
+    // Oversell guard (findOneAndUpdate) must NOT be called for preorder
+    expect(mocks.stockLevelModel.findOneAndUpdate).not.toHaveBeenCalled();
+    // A Reservation with type='preorder' must be created
+    expect(mocks.reservationModel.create).toHaveBeenCalledTimes(1);
+    const [docs] = mocks.reservationModel.create.mock.calls[0] as unknown as [
+      Array<Record<string, unknown>>,
+    ];
+    expect(docs[0]["type"]).toBe("preorder");
+    expect(mocks.inventoryQueue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it("still guards standard reservations when preorderEnabled=false", async () => {
+    const standardLevel = {
+      _id: new Types.ObjectId(),
+      storeId: new Types.ObjectId(mockStoreId),
+      variantId: new Types.ObjectId(mockVariantId),
+      onHand: 0,
+      reserved: 0,
+      preorderEnabled: false,
+    };
+    const mocks = buildMocks({
+      levelFindOneResults: [standardLevel],
+      levelResults: [null], // oversell guard returns null → 409
+    });
+    const service = await buildService(mocks);
+
+    await expect(service.reserve(mockOrderId, singleLine)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(mocks.stockLevelModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
   });
 });
 

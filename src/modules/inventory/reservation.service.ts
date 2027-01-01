@@ -235,6 +235,34 @@ export class ReservationService {
           const storeId = new Types.ObjectId(line.storeId);
           const variantId = new Types.ObjectId(line.variantId);
 
+          // Preorder bypass: if the variant's StockLevel has preorderEnabled = true,
+          // skip the quantity check and create the Reservation without decrementing reserved.
+          const stockLevel = await this.stockLevelModel
+            .findOne({ storeId, variantId })
+            .session(session)
+            .exec();
+
+          if (stockLevel?.preorderEnabled === true) {
+            // Preorder — create reservation without the oversell guard or reserved increment.
+            const [reservation] = await this.reservationModel.create(
+              [
+                {
+                  storeId,
+                  countryId,
+                  variantId,
+                  orderId: orderIdObjectId,
+                  qty: line.qty,
+                  expiresAt,
+                  status: "active" as const,
+                  type: "preorder" as const,
+                },
+              ],
+              { session },
+            );
+            reservations.push(reservation);
+            continue;
+          }
+
           // Atomic no-oversell guard (Requirement 21.1): the filter itself
           // asserts availability, so a null result means the predicate
           // failed (or the summary row is missing) and the hold is refused.
@@ -372,14 +400,17 @@ export class ReservationService {
           return;
         }
 
-        await this.stockLevelModel.findOneAndUpdate(
-          {
-            storeId: reservation.storeId,
-            variantId: reservation.variantId,
-          },
-          { $inc: { reserved: -reservation.qty } },
-          { new: true, session },
-        );
+        // Preorder reservations never incremented reserved, so skip the decrement.
+        if (reservation.type !== "preorder") {
+          await this.stockLevelModel.findOneAndUpdate(
+            {
+              storeId: reservation.storeId,
+              variantId: reservation.variantId,
+            },
+            { $inc: { reserved: -reservation.qty } },
+            { new: true, session },
+          );
+        }
 
         // Phase 4: period-close lock before ledger write (Requirement 55.3)
         await assertPeriodOpen(
@@ -532,15 +563,21 @@ export class ReservationService {
           );
           if (!updated) continue;
 
-          // Steps 2 + 3 — one atomic $inc covers both decrements.
+          // Steps 2 + 3 — decrement onHand always; skip reserved for preorder
+          // (preorder reservations never incremented reserved, so no matching decrement).
           await this.stockLevelModel.findOneAndUpdate(
             {
               storeId: reservation.storeId,
               variantId: reservation.variantId,
             },
-            {
-              $inc: { reserved: -reservation.qty, onHand: -reservation.qty },
-            },
+            reservation.type === "preorder"
+              ? { $inc: { onHand: -reservation.qty } }
+              : {
+                  $inc: {
+                    reserved: -reservation.qty,
+                    onHand: -reservation.qty,
+                  },
+                },
             { new: true, session },
           );
 
