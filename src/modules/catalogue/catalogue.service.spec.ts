@@ -317,16 +317,66 @@ describe("CatalogueService — master product listing", () => {
 
   // ─── Paging ──────────────────────────────────────────────────────────────
 
-  it("clamps an oversized limit to 100 and floors skip at 0", async () => {
+  it("clamps an oversized limit to 1000 and floors skip at 0", async () => {
     const result = await service.listMasterProducts(
-      { limit: 500, skip: -5 },
+      { limit: 2000, skip: -5 },
       superAdminCtx,
     );
 
-    expect(masterModel.lastChain()?.limit).toHaveBeenCalledWith(100);
+    expect(masterModel.lastChain()?.limit).toHaveBeenCalledWith(1000);
     expect(masterModel.lastChain()?.skip).toHaveBeenCalledWith(0);
-    expect(result.limit).toBe(100);
+    expect(result.limit).toBe(1000);
     expect(result.skip).toBe(0);
+  });
+
+  // ─── Master update (explicit clears) ─────────────────────────────────────
+
+  const captureMasterUpdate = () => {
+    const updates: Record<string, unknown>[] = [];
+    masterModel.findByIdAndUpdate.mockImplementation(
+      (_id: unknown, update: Record<string, unknown>) => {
+        updates.push(update);
+        return { exec: jest.fn().mockResolvedValue({}) };
+      },
+    );
+    return () => updates[updates.length - 1];
+  };
+
+  it("$sets an empty description and null gender as explicit clears", async () => {
+    const lastUpdate = captureMasterUpdate();
+
+    await service.updateMasterProduct(
+      MASTER_A_ID,
+      {
+        name: "Renamed Gown",
+        description: "",
+        categories: [],
+        gender: null,
+        stockMode: "made_to_order",
+        tags: [],
+      },
+      superAdminCtx,
+    );
+
+    const set = lastUpdate()?.["$set"] as Record<string, unknown>;
+    expect(set["name"]).toBe("Renamed Gown");
+    expect(set["description"]).toBeNull();
+    expect(set["gender"]).toBeNull();
+    expect(set["categories"]).toEqual([]);
+    expect(set["stockMode"]).toBe("made_to_order");
+    expect(set["tags"]).toEqual([]);
+  });
+
+  it("keeps fields the DTO does not carry out of the $set", async () => {
+    const lastUpdate = captureMasterUpdate();
+
+    await service.updateMasterProduct(
+      MASTER_A_ID,
+      { name: "Renamed Gown" },
+      superAdminCtx,
+    );
+
+    expect(lastUpdate()?.["$set"]).toEqual({ name: "Renamed Gown" });
   });
 
   // ─── Store usage enrichment ──────────────────────────────────────────────

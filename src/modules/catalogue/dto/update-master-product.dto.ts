@@ -34,7 +34,8 @@ export class UpdateMasterProductDto {
 
   @IsOptional()
   @IsEnum(["men", "women", "unisex"])
-  gender?: string;
+  /** Explicit null clears the master's gender (class-validator skips null via IsOptional). */
+  gender?: string | null;
 
   @IsOptional()
   @IsArray()

@@ -87,7 +87,7 @@ export class CatalogueController {
     name: "limit",
     required: false,
     type: Number,
-    description: "Max results (1–100, default 20)",
+    description: "Max results (1–1000, default 20)",
   })
   @ApiQuery({
     name: "skip",

@@ -192,11 +192,33 @@ export class CatalogueService {
     dto: UpdateMasterProductDto,
     _ctx: ScopeContext,
   ): Promise<MasterProductDocument> {
-    if (dto.category && !dto.categories?.length) {
-      (dto as unknown as Record<string, unknown>).categories = [dto.category];
+    // Partial-PATCH semantics: only fields the DTO carries reach Mongo, but
+    // carried clears (empty description, null gender, empty categories/tags)
+    // are applied explicitly so clearing works end-to-end instead of being
+    // dropped and silently keeping the previous value.
+    const body = dto as unknown as Record<string, unknown>;
+    const set: Record<string, unknown> = {};
+    if (body["companyId"] !== undefined) set["companyId"] = body["companyId"];
+    if (body["name"] !== undefined) set["name"] = body["name"];
+    if (body["description"] !== undefined) {
+      set["description"] = String(body["description"]).length
+        ? body["description"]
+        : null;
     }
+    const categories = body["categories"] as string[] | undefined;
+    if (categories !== undefined && categories.length > 0) {
+      set["categories"] = categories;
+    } else if (body["category"] !== undefined) {
+      // Legacy single-category payload seeds categories[].
+      set["categories"] = [body["category"] as string];
+    } else if (categories !== undefined) {
+      set["categories"] = categories; // explicit empty array clears
+    }
+    if (body["gender"] !== undefined) set["gender"] = body["gender"];
+    if (body["tags"] !== undefined) set["tags"] = body["tags"];
+    if (body["stockMode"] !== undefined) set["stockMode"] = body["stockMode"];
     const doc = await this.masterProductModel
-      .findByIdAndUpdate(id, { $set: dto }, { new: true })
+      .findByIdAndUpdate(id, { $set: set }, { new: true })
       .exec();
     if (!doc) throw new NotFoundException("MasterProduct not found");
     return doc;
@@ -265,7 +287,9 @@ export class CatalogueService {
           : query.gender;
     }
 
-    const limit = Math.min(Math.max(1, query.limit ?? 20), 100);
+    // Admin-only listing: the master picker widens one fetch window instead of
+    // paging client-side, so its cap (1000) is higher than the storefront's 100.
+    const limit = Math.min(Math.max(1, query.limit ?? 20), 1000);
     const skip = Math.max(0, query.skip ?? 0);
 
     const [docs, total] = await Promise.all([

@@ -24,14 +24,14 @@ export class ListMasterProductsQueryDto {
   gender?: string;
 
   @ApiPropertyOptional({
-    description: "Max results to return (1–100, default 20)",
+    description: "Max results to return (1–1000, default 20)",
     default: 20,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(1000)
   limit?: number;
 
   @ApiPropertyOptional({
