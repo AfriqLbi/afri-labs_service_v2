@@ -143,6 +143,11 @@ export class CatalogueService {
   // ─── Cloudinary URL helper ──────────────────────────────────────────────────
 
   private buildCdnUrl(publicId: string): string {
+    // If the stored value is already a full URL (uploaded via Cloudinary SDK
+    // which returns absolute URLs), return it unchanged to avoid double-prefixing.
+    if (publicId.startsWith("http://") || publicId.startsWith("https://")) {
+      return publicId;
+    }
     const cloudName = this.config.get<string>("cloudinaryCloudName") ?? "";
     return `https://res.cloudinary.com/${cloudName}/image/upload/${publicId}`;
   }
