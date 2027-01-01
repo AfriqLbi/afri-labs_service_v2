@@ -191,6 +191,7 @@ function buildMocks(overrides: HarnessOverrides = {}) {
 
   const stockLevelModel = {
     db: { startSession: jest.fn().mockResolvedValue(session) },
+    findOne: jest.fn().mockReturnValue(sessionExecChain(makeLevelDoc())),
     findOneAndUpdate: jest.fn().mockImplementation(() => {
       const result = levelResults[Math.min(levelCall, levelResults.length - 1)];
       levelCall += 1;
@@ -284,7 +285,11 @@ async function buildService(mocks: Mocks): Promise<ReservationService> {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       ReservationService,
-        { provide: getModelToken('AccountingPeriod'), useValue: { findOne: async () => null } },      {
+      {
+        provide: getModelToken("AccountingPeriod"),
+        useValue: { findOne: async () => null },
+      },
+      {
         provide: getModelToken(Reservation.name),
         useValue: mocks.reservationModel,
       },
