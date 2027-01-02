@@ -13,6 +13,8 @@ import {
 import { Shipment, ShipmentSchema } from "./schemas/shipment.schema";
 import { Order, OrderSchema } from "../orders/schemas/order.schema";
 import { User, UserSchema } from "../auth/schemas/user.schema";
+import { Cart, CartSchema } from "../cart/schemas/cart.schema";
+import { Variant, VariantSchema } from "../catalogue/schemas/variant.schema";
 import { DeliveryController } from "./delivery.controller";
 import { ShipmentController } from "./shipment.controller";
 import { ShippingEstimateController } from "./shipping-estimate.controller";
@@ -62,6 +64,11 @@ import { QUEUE_NAMES } from "../../core/queues/queue-names";
       // shipment_created / shipment_delivered notification enqueues
       // (Requirements 12.5, 12.6).
       { name: User.name, schema: UserSchema },
+      // Read-only cross-module tokens for the public shipping-estimate
+      // endpoint: server-side cart weight resolution (Cart items → Variant
+      // weightGrams) so estimates don't depend on client cart metadata.
+      { name: Cart.name, schema: CartSchema },
+      { name: Variant.name, schema: VariantSchema },
     ]),
     // notifications queue for shipment_created / gift notification enqueuing
     // (Requirements 12.5, 12.9). The queue's processor lives in

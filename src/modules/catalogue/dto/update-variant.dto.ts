@@ -34,9 +34,10 @@ export class UpdateVariantDto {
 
   /**
    * Variant weight in grams. Used for weight-based shipping fee calculation.
+   * Send `null` to clear a previously stored weight.
    */
   @IsOptional()
   @IsInt()
   @Min(0)
-  weightGrams?: number;
+  weightGrams?: number | null;
 }
