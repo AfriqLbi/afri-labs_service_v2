@@ -57,10 +57,11 @@ describe("ScopeGuard", () => {
     expect(await guard.canActivate(makeCtx(null, true))).toBe(true);
   });
 
-  it("throws UnauthorizedException when no token provided", async () => {
-    await expect(guard.canActivate(makeCtx(null))).rejects.toThrow(
-      UnauthorizedException,
-    );
+  it("allows requests without a token — JwtAuthGuard runs first and rejects protected routes", async () => {
+    // ScopeGuard intentionally does not double-reject token-less requests:
+    // JwtAuthGuard (global, earlier in the chain) already returns 401 for
+    // non-@Public routes, and @Public routes must pass without a scopeContext.
+    await expect(guard.canActivate(makeCtx(null))).resolves.toBe(true);
   });
 
   it("throws UnauthorizedException on invalid token", async () => {
