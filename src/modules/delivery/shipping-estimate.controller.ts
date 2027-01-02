@@ -46,15 +46,25 @@ export class ShippingEstimateController {
       pickup?: boolean;
       orderValue?: number;
       cartId?: string;
+      weightGrams?: number;
     },
   ): Promise<{
     type: "CALCULATED" | "QUOTE_REQUIRED" | "PICKUP" | "NO_ZONE";
     fee?: number;
     currency?: string;
     methodId?: string;
+    methodName?: string;
   }> {
     if (body.pickup) {
-      return { type: "PICKUP" };
+      // Find the first active pickup method to get the correct currency;
+      // fall back to "NGN" if no pickup method exists.
+      const pickupMethod = await this.deliveryMethodModel
+        .findOne({ isActive: true, type: "store_pickup" })
+        .exec();
+      return {
+        type: "PICKUP",
+        currency: pickupMethod?.currency ?? "NGN",
+      };
     }
 
     const country = body.address?.country ?? "";
@@ -82,20 +92,22 @@ export class ShippingEstimateController {
     };
 
     const orderValue = body.orderValue ?? 0;
+    const weightGrams = body.weightGrams ?? 0;
 
     for (const method of methods) {
       try {
         const fee = await this.deliveryService.calculateFee(
           String((method as unknown as { _id: Types.ObjectId })._id),
           addressDto,
-          0,
+          weightGrams,
           orderValue,
         );
         return {
           type: "CALCULATED",
           fee,
-          currency: "NGN",
+          currency: method.currency ?? "NGN",
           methodId: String((method as unknown as { _id: Types.ObjectId })._id),
+          methodName: method.name,
         };
       } catch (err: unknown) {
         const code = (err as { response?: { code?: string } })?.response?.code;

@@ -81,6 +81,10 @@ export class DeliveryMethod {
   @Prop({ type: Number, default: null, min: 0 })
   freeDeliveryThresholdMinorUnits!: number | null;
 
+  /** ISO 4217 currency code for fees returned by this method (e.g. "NGN", "GBP"). */
+  @Prop({ type: String, required: true, default: "NGN" })
+  currency!: string;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

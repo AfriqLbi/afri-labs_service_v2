@@ -91,6 +91,18 @@ export class CreateVariantDto {
    * When true, customers can place orders even when stock is zero.
    * The storefront shows "Preorder" instead of "Out of stock".
    */
+  /**
+   * Variant weight in grams. Used for weight-based shipping fee calculation.
+   */
+  @ApiPropertyOptional({
+    description: "Weight of this variant in grams",
+    example: 500,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  weightGrams?: number;
+
   @ApiPropertyOptional({
     description: "Allow preorders when out of stock",
     default: false,
