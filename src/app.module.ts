@@ -41,6 +41,7 @@ import { MeasurementProfilesModule } from "./modules/measurement-profiles/measur
 import { LookbooksModule } from "./modules/lookbooks/lookbooks.module";
 import { GeoCurrencyModule } from "./modules/geo-currency/geo-currency.module";
 import { AnalyticsModule } from "./modules/analytics/analytics.module";
+import { CartModule } from "./modules/cart/cart.module";
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { AnalyticsModule } from "./modules/analytics/analytics.module";
     LookbooksModule,
     GeoCurrencyModule,
     AnalyticsModule,
+    CartModule,
   ],
   /**
    * Global guard chain — applied to every route in every module.
