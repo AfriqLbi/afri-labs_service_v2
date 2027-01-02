@@ -8,12 +8,17 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Length,
+  Matches,
   Min,
   ValidateNested,
-} from 'class-validator';
-import { Type } from 'class-transformer';
+} from "class-validator";
+import { Type } from "class-transformer";
 
-import { DELIVERY_METHOD_TYPE_VALUES, DeliveryMethodType } from '../schemas/delivery-method.schema';
+import {
+  DELIVERY_METHOD_TYPE_VALUES,
+  DeliveryMethodType,
+} from "../schemas/delivery-method.schema";
 
 /**
  * Embedded estimated delivery window for create/update DTOs.
@@ -70,4 +75,11 @@ export class CreateDeliveryMethodDto {
   @Min(0)
   @IsOptional()
   freeDeliveryThresholdMinorUnits?: number | null;
+
+  /** ISO 4217 currency code for fees (e.g. "NGN", "GBP"). Defaults to "NGN". */
+  @IsString()
+  @Length(3, 3)
+  @Matches(/^[A-Z]{3}$/)
+  @IsOptional()
+  currency?: string;
 }

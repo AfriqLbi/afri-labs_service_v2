@@ -24,6 +24,10 @@ export class Variant {
 
   @Prop({ type: Boolean, default: true, index: true })
   isActive!: boolean;
+
+  /** Variant weight in grams (non-negative integer). Used for shipping fee calculation. */
+  @Prop({ type: Number, default: null, min: 0 })
+  weightGrams!: number | null;
 }
 
 export const VariantSchema = SchemaFactory.createForClass(Variant);

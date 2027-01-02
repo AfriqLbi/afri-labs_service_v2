@@ -62,6 +62,8 @@ export interface VariantWithPriceAndStock {
   preorderEnabled: boolean;
   /** Lead days shown on preorder confirmation; null when preorderEnabled is false. */
   preorderLeadDays: number | null;
+  /** Variant weight in grams; null when not set. */
+  weightGrams: number | null;
 }
 
 /** Enriched product listing item — includes cheapest price and total stock. */
@@ -696,6 +698,7 @@ export class CatalogueService {
       availabilityStatus,
       preorderEnabled,
       preorderLeadDays: stockData.preorderLeadDays,
+      weightGrams: variant.weightGrams ?? null,
     };
   }
 
@@ -800,6 +803,7 @@ export class CatalogueService {
         attributes: dto.attributes
           ? new Map(Object.entries(dto.attributes))
           : undefined,
+        ...(dto.weightGrams != null ? { weightGrams: dto.weightGrams } : {}),
       });
     } catch (err: unknown) {
       if ((err as { code?: number }).code === 11000) {
